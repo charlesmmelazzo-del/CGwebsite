@@ -255,7 +255,7 @@ export function composeTabs(tabs: TabInput[], feed: CoffeeFeed | null): { tabs: 
       });
       if (!items.length) continue;
       items.forEach((it) => shownAnywhere.add(it.id));
-      sections.push(b.kind === "toast"
+      const next: ShownSection = b.kind === "toast"
         ? {
           id: b.id,
           heading: str(cfg.labels?.[b.id], 80) || b.section.name,
@@ -272,7 +272,18 @@ export function composeTabs(tabs: TabInput[], feed: CoffeeFeed | null): { tabs: 
             id: b.id, heading: str(b.display.heading, 80) || "Untitled section", note: (b.display.note ?? "").trim().slice(0, 300),
             options: common, items: shown.map((x) => ({ ...x, flavors: x.flavors.filter((l) => !common.includes(l)) })), display: true,
           };
-        })());
+        })();
+      // Two sections with the same heading on one tab (a display section and the Toast section of that name, say,
+      // when Toast gains an item the display section doesn't list) show as one: the items join the first, and only
+      // the options both share stay under the heading; the rest move down to the items they belong to.
+      const key = next.heading.trim().toLowerCase();
+      const same = sections.find((s) => s.heading.trim().toLowerCase() === key);
+      if (same) {
+        const common = same.options.filter((l) => next.options.includes(l));
+        const push = (opts: string[]) => (x: ShownItem) => ({ ...x, flavors: [...opts.filter((l) => !common.includes(l)), ...x.flavors] });
+        same.items = [...same.items.map(push(same.options)), ...next.items.map(push(next.options))];
+        same.options = common;
+      } else sections.push(next);
     }
     const itemCount = sections.reduce((n, s) => n + s.items.length, 0);
     let showing: Showing;
