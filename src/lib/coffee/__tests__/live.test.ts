@@ -191,4 +191,18 @@ test("a display section shows the options its items share once, under the headin
   assert.deepEqual(d.items[0].flavors, []);
 });
 
+test("a display section and Toast's section with the same heading show as one (no repeated heading)", () => {
+  const f = sanitizeFeed({ updated_at: null, menu_read_at: null, sections: [
+    { id: "s_00000000bb02", name: "Sugar Mama's Mini Donuts", group: "Food", ordinal: 1, items: [
+      { id: "i_00000000bb21", name: "Donut", description: "", prices: [{ label: null, price: 3 }], ordinal: 0 },
+      { id: "i_00000000bb22", name: "Donut 3 Pack", description: "", prices: [{ label: null, price: 8 }], ordinal: 1 },
+    ] },
+  ] }) as CoffeeFeed;
+  const live = { displaySections: [{ id: "d_00000000bb0f", heading: "Sugar Mama's Mini Donuts", items: ["i_00000000bb22"] }] };
+  const { tabs, notShown } = composeTabs([{ id: "food", label: "Food Menu", live }], f);
+  assert.deepEqual(tabs[0].sections.map((s) => s.heading), ["Sugar Mama's Mini Donuts"]);
+  assert.deepEqual(tabs[0].sections[0].items.map((i) => i.name).sort(), ["Donut", "Donut 3 Pack"]);
+  assert.equal(notShown.length, 0);
+});
+
 console.log(`\n${checks} passed`);
