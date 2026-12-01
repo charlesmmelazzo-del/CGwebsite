@@ -159,19 +159,30 @@ export default function PaidBookingFlow({
   const gaOpen = !!ga && !ga.sold_out && ga.remaining > 0;
   const tablesOpen = !!seating && seating.tables_offered && seating.tables.length > 0;
 
-  // Guests a table can take, across the free tables.
-  const tableRange = useMemo(() => {
-    const t = seating?.tables ?? [];
-    if (!t.length) return null;
-    return { min: Math.min(...t.map((x) => x.min_guests)), max: Math.max(...t.map((x) => x.max_guests)) };
-  }, [seating]);
-  const partyMin = kind === "table" && tableRange ? tableRange.min : 1;
-  const partyMax = kind === "table" && tableRange ? tableRange.max : Math.max(1, ga?.max_party ?? 1);
-  const fitting = useMemo(
-    () => (seating?.tables ?? []).filter((t) => t.min_guests <= party && party <= t.max_guests),
-    [seating, party],
-  );
-  const table = fitting.find((t) => t.table_id === tableId) ?? null;
+  // A table sets the party: a table for 4 comes with 4 tickets. The guest
+  // count is only asked for general admission, or for a table that takes a range.
+  const freeTables = useMemo(() => seating?.tables ?? [], [seating]);
+  const table = freeTables.find((t) => t.table_id === tableId) ?? null;
+  const tableFixed = !!table && table.min_guests === table.max_guests;
+  const partyMin = kind === "table" ? (table?.min_guests ?? 1) : 1;
+  const partyMax = kind === "table" ? (table?.max_guests ?? 1) : Math.max(1, ga?.max_party ?? 1);
+  // Free tables grouped by how many they seat, smallest first.
+  const tableGroups = useMemo(() => {
+    const groups = new Map<string, { min: number; max: number; tables: typeof freeTables }>();
+    for (const t of freeTables) {
+      const key = `${t.min_guests}-${t.max_guests}`;
+      const g = groups.get(key) ?? { min: t.min_guests, max: t.max_guests, tables: [] };
+      g.tables.push(t);
+      groups.set(key, g);
+    }
+    return Array.from(groups.values()).sort((x, y) => x.max - y.max || x.min - y.min);
+  }, [freeTables]);
+  const tableSizeWords = (() => {
+    const sizes = tableGroups.map((g) => (g.min === g.max ? `${g.max}` : `${g.min} to ${g.max}`));
+    if (!sizes.length) return "";
+    const list = sizes.length === 1 ? sizes[0] : `${sizes.slice(0, -1).join(", ")} and ${sizes[sizes.length - 1]}`;
+    return `Tables for ${list} available.`;
+  })();
 
   // Keep later picks only while they still make sense.
   useEffect(() => {
@@ -188,9 +199,9 @@ export default function PaidBookingFlow({
   }, [partyMin, partyMax]);
   useEffect(() => {
     if (kind !== "table") return;
-    if (tableId !== null && !fitting.some((t) => t.table_id === tableId)) setTableId(null);
-    if (tableId === null && fitting.length === 1) setTableId(fitting[0].table_id);
-  }, [kind, fitting, tableId]);
+    if (tableId !== null && !freeTables.some((t) => t.table_id === tableId)) setTableId(null);
+    if (tableId === null && freeTables.length === 1) setTableId(freeTables[0].table_id);
+  }, [kind, freeTables, tableId]);
 
   const choiceReady = !!seating && !!pkg && !!kind && (kind === "ga" || !!table);
 
@@ -562,6 +573,7 @@ export default function PaidBookingFlow({
                       Reserve a table
                     </span>
                     <span className="block text-sm mt-1 opacity-85">A table held for your group.</span>
+                    {tableSizeWords && <span className="block text-sm mt-1 opacity-85">{tableSizeWords} Each table comes with a ticket for every seat.</span>}
                     {(() => {
                       // The table fee, when every free table has the same one.
                       const fees = Array.from(new Set(seating.tables.map((t) => feeWords(t.fee))));
@@ -585,7 +597,42 @@ export default function PaidBookingFlow({
             )}
           </div>
 
-          {kind && (
+          {kind === "table" && (
+            <div className="rv-step mt-6">
+              <h3 className="text-sm mb-1">Pick a table</h3>
+              <p className="text-sm opacity-85 mb-3">Each table is sold whole. The price covers a ticket for every seat.</p>
+              {tableGroups.map((g) => {
+                const fixed = g.min === g.max;
+                return (
+                  <div key={`${g.min}-${g.max}`} className="mb-4">
+                    <p className="text-[15px] font-medium mb-2">
+                      {fixed
+                        ? `Table for ${g.max}: seats ${g.max} and comes with ${g.max} tickets`
+                        : `Table for ${g.min} to ${g.max}: one ticket per guest`}
+                    </p>
+                    <div className="flex flex-wrap gap-2">
+                      {g.tables.map((t) => (
+                        <Choice
+                          key={t.table_id}
+                          pressed={tableId === t.table_id}
+                          onClick={() => setTableId(t.table_id)}
+                          className="!whitespace-normal !justify-start text-left"
+                        >
+                          <span className="flex flex-col items-start py-0.5">
+                            <span className="font-medium">{t.name}</span>
+                            <span className="text-xs opacity-85">{fixed ? `${g.max} tickets` : `${g.min} to ${g.max} guests`}</span>
+                            {feeWords(t.fee) && <span className="text-xs opacity-85">Plus a {feeWords(t.fee)}</span>}
+                          </span>
+                        </Choice>
+                      ))}
+                    </div>
+                  </div>
+                );
+              })}
+            </div>
+          )}
+
+          {(kind === "ga" || (kind === "table" && !!table && !tableFixed)) && (
             <div className="rv-step mt-6">
               <h3 className="text-sm mb-2">How many guests?</h3>
               <div className="flex flex-wrap items-center gap-x-5 gap-y-2">
@@ -593,41 +640,9 @@ export default function PaidBookingFlow({
                 <p className="text-sm opacity-85">
                   {kind === "ga"
                     ? `Up to ${partyMax} ticket${partyMax === 1 ? "" : "s"} per booking.`
-                    : tableRange && tableRange.min === tableRange.max
-                      ? `Tables are for parties of ${tableRange.min}.`
-                      : tableRange
-                        ? `Tables seat ${tableRange.min} to ${tableRange.max}.`
-                        : ""}
+                    : `${table?.name} seats ${partyMin} to ${partyMax}.`}
                 </p>
               </div>
-            </div>
-          )}
-
-          {kind === "table" && (
-            <div className="rv-step mt-6">
-              <h3 className="text-sm mb-2">Pick a table</h3>
-              {fitting.length === 0 ? (
-                <p className="text-[15px]">
-                  No free table fits a party of {party}. Try another size
-                  {gaOpen ? ", choose general admission," : ""} or{" "}
-                  <button type="button" className="rv-link" onClick={() => openWaitlist(seating, "table")}>
-                    join the waitlist
-                  </button>
-                  .
-                </p>
-              ) : (
-                <div className="flex flex-wrap gap-2">
-                  {fitting.map((t) => (
-                    <Choice key={t.table_id} pressed={tableId === t.table_id} onClick={() => setTableId(t.table_id)} className="!whitespace-normal !justify-start text-left">
-                      <span className="flex flex-col items-start py-0.5">
-                        <span className="font-medium">{t.name}</span>
-                        <span className="text-xs opacity-85">{t.size_label}</span>
-                        {feeWords(t.fee) && <span className="text-xs opacity-85">Plus a {feeWords(t.fee)}</span>}
-                      </span>
-                    </Choice>
-                  ))}
-                </div>
-              )}
             </div>
           )}
         </section>
