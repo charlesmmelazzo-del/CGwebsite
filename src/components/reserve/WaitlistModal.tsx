@@ -1,9 +1,10 @@
 "use client";
 
 import { useEffect, useRef, useState } from "react";
-import type { WaitlistJoinResult, WaitlistWant } from "@/lib/reserve/types";
+import type { UnavailableReason, WaitlistJoinResult, WaitlistWant } from "@/lib/reserve/types";
 import { dateLong, seatingTimes, time12 } from "@/lib/reserve/format";
 import GuestIdentity, { type GuestIdentityHandle } from "./GuestIdentity";
+import TestModeBanner from "./TestModeBanner";
 import { api, ApiError, Choice, ErrorNote, GENERIC_ERROR, Honeypot, Modal, Stepper } from "./ui";
 
 /** What the guest is waiting for. */
@@ -28,6 +29,17 @@ export type WaitlistTarget =
       fromMin?: number;
       toMin?: number;
     };
+
+/** Why there's no waitlist for a range (the Bible's reason, in the website's words). */
+export const NO_WAITLIST_WORDS: Record<UnavailableReason | "available", string> = {
+  available: "There are open times in that range. Please book one of them.",
+  full: "",
+  closed: "We aren't taking reservations then, so there's no waitlist for it.",
+  blackout: "That time isn't available for reservations, so there's no waitlist for it.",
+  event: "That time is set aside for an event, so there's no waitlist for it.",
+  outside_window: "That time is outside when we take online reservations, so there's no waitlist for it.",
+  party_size: "We don't have a space for a party that size. Please call us.",
+};
 
 const WANT_LABEL: Record<WaitlistWant, string> = { ga: "General admission", table: "A table", either: "Either one" };
 
@@ -58,6 +70,40 @@ export default function WaitlistModal({ open, onClose, target }: { open: boolean
   const who = useRef<GuestIdentityHandle>(null);
   // A fresh form each time it opens (the identity step remounts with the key).
   const [formKey, setFormKey] = useState(0);
+  // Regular entries: the Bible says whether this date, party and range is booked up (only then is there a waitlist).
+  const [rangeCheck, setRangeCheck] = useState<{ loading: boolean; waitlist: boolean; message: string }>({ loading: false, waitlist: true, message: "" });
+
+  useEffect(() => {
+    if (!open || !target || target.kind !== "regular" || done) return;
+    if (to < from) {
+      setRangeCheck({ loading: false, waitlist: false, message: "The latest start must be after the earliest." });
+      return;
+    }
+    const ctrl = new AbortController();
+    setRangeCheck((c) => ({ ...c, loading: true }));
+    const timer = setTimeout(() => {
+      api<{ available: boolean; reason: UnavailableReason | null; waitlist: boolean }>(
+        `/api/reserve/availability?date=${target.date}&party=${party}&from=${hhmm(from)}&to=${hhmm(to)}`,
+        { signal: ctrl.signal },
+      )
+        .then((a) =>
+          setRangeCheck({
+            loading: false,
+            waitlist: a.waitlist === true,
+            message: a.waitlist ? "" : a.available || !a.reason ? NO_WAITLIST_WORDS.available : NO_WAITLIST_WORDS[a.reason] || NO_WAITLIST_WORDS.closed,
+          }),
+        )
+        .catch((e) => {
+          if ((e as Error).name === "AbortError") return;
+          // Can't tell: let the guest try; the Bible still refuses a range that isn't booked up.
+          setRangeCheck({ loading: false, waitlist: true, message: "" });
+        });
+    }, 250);
+    return () => {
+      clearTimeout(timer);
+      ctrl.abort();
+    };
+  }, [open, target, party, from, to, done]);
 
   useEffect(() => {
     if (!open || !target) return;
@@ -101,7 +147,7 @@ export default function WaitlistModal({ open, onClose, target }: { open: boolean
       const out = await api<WaitlistJoinResult | { ok: true }>("/api/reserve/waitlist", {
         body: { ...body, ...id, company, rendered_at: renderedAt.current },
       });
-      setDone("status" in out ? out : { ok: true, status: "waiting", replayed: false });
+      setDone("status" in out ? out : { ok: true, status: "waiting", replayed: false, test_mode: false });
     } catch (e) {
       setError(e instanceof ApiError ? e.message : GENERIC_ERROR);
       if (e instanceof ApiError && /lookup/i.test(e.message)) who.current?.reset();
@@ -123,7 +169,12 @@ export default function WaitlistModal({ open, onClose, target }: { open: boolean
         ) : ready ? (
           <div>
             <ErrorNote>{error}</ErrorNote>
-            <button type="button" className="rv-btn w-full mt-2" disabled={busy} onClick={join}>
+            <button
+              type="button"
+              className="rv-btn w-full mt-2"
+              disabled={busy || (target.kind === "regular" && (rangeCheck.loading || !rangeCheck.waitlist))}
+              onClick={join}
+            >
               {busy ? "Joining…" : "Join the waitlist"}
             </button>
           </div>
@@ -132,6 +183,7 @@ export default function WaitlistModal({ open, onClose, target }: { open: boolean
     >
       {done ? (
         <div role="status" className="rv-step">
+          {done.test_mode && <TestModeBanner className="mb-4" />}
           <p className="text-lg mb-2" style={{ fontFamily: "var(--font-display)" }}>
             {done.replayed ? "You're already on the waitlist." : "You're on the waitlist."}
           </p>
@@ -194,6 +246,11 @@ export default function WaitlistModal({ open, onClose, target }: { open: boolean
                   </select>
                 </div>
               </div>
+              {!rangeCheck.loading && !rangeCheck.waitlist && rangeCheck.message && (
+                <p className="text-sm mt-3" role="status" style={{ color: "var(--rv-warn)" }}>
+                  {rangeCheck.message}
+                </p>
+              )}
             </div>
           )}
 

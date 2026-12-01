@@ -83,8 +83,9 @@ and create a Stripe Checkout Session; the browser is sent to the URL the Bible
 returns. The website has no Stripe keys and never sends an amount. Stripe
 returns the guest to `/reserve/r/<token>?checkout=success|cancelled`; the page
 polls the Bible until it reports the payment (the return link is never proof
-of payment). New routes: `/api/reserve/events/<id>/quote`, `/paid-bookings`
-and `POST /waitlist` follow the Reserve switch; `/api/reserve/r/<token>/cancel-preview`,
+of payment). New routes: `/api/reserve/events/<id>/quote`, `/paid-bookings`,
+`/availability` (whether a day or time range is booked up; only then does the
+Reserve page offer the waitlist) and `POST /waitlist` follow the Reserve switch; `/api/reserve/r/<token>/cancel-preview`,
 `/party-preview` and `/api/reserve/waitlist/<token>/…` keep working like the
 guest's own link. Email links: `/reserve/waitlist/<token>` (waitlist entry) and
 `/events/<website event id>` (redirects to `/events?event=<id>`). A copy of the

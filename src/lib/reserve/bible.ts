@@ -20,6 +20,7 @@ import type {
   ReduceOption,
   WaitlistView,
   WaitlistWant,
+  UnavailableReason,
 } from "./types";
 
 /**
@@ -328,17 +329,44 @@ export interface PaidBookingOut {
 
 /**
  * Holds the spot and creates the Stripe Checkout Session (the Bible waits for
- * Stripe, so this gets a longer timeout). The Bible records the Idempotency-Key
- * only once Stripe has answered, so a retry after the request went out could
- * book twice: retry only when nothing reached the Bible.
+ * Stripe, so this gets a longer timeout). The Bible stores the Idempotency-Key
+ * with the hold before it calls Stripe, so any retry with the same key — after
+ * a timeout, or after a 502 from Stripe — returns the same reservation (200,
+ * replayed: true) and never a second hold.
  */
-export const createPaidBooking = (body: CreatePaidBookingBody, idempotencyKey: string) =>
-  bible<PaidBookingOut>("POST", "/paid-bookings", body as unknown as Record<string, unknown>, {
-    idempotencyKey,
-    timeoutMs: 25_000,
-    retryAfterSend: false,
-    serverMessages: true,
-  });
+export async function createPaidBooking(body: CreatePaidBookingBody, idempotencyKey: string): Promise<PaidBookingOut> {
+  const send = () =>
+    bible<PaidBookingOut>("POST", "/paid-bookings", body as unknown as Record<string, unknown>, {
+      idempotencyKey,
+      timeoutMs: 25_000,
+      serverMessages: true,
+    });
+  try {
+    return await send();
+  } catch (e) {
+    // Stripe didn't make the session: the Bible kept the hold under this key, so one retry resumes it.
+    if (e instanceof BibleError && e.reached && e.status === 502) {
+      await new Promise((r) => setTimeout(r, PAID_RETRY_DELAY_MS));
+      return send();
+    }
+    throw e;
+  }
+}
+/** Pause before retrying a paid booking after Stripe failed (exported for tests). */
+export let PAID_RETRY_DELAY_MS = 600;
+export function setPaidRetryDelayForTests(ms: number) {
+  PAID_RETRY_DELAY_MS = ms;
+}
+
+/** Why a date (or a range of start times) can't be booked, and whether the regular waitlist is offered. */
+export interface Availability {
+  date: string;
+  available: boolean;
+  reason: UnavailableReason | null;
+  waitlist: boolean;
+}
+export const getAvailability = (date: string, partySize: number, range?: { time_from: string; time_to: string }) =>
+  bible<Availability>("GET", `/availability${q({ date, party_size: partySize, ...(range ?? {}) })}`);
 
 export const getCancelPreview = (token: string) => bible<CancelPreview>("GET", `${t(token)}/cancel-preview`);
 
@@ -381,7 +409,7 @@ export type WaitlistJoinBody =
     };
 
 export const joinWaitlist = (body: WaitlistJoinBody) =>
-  bible<{ token: string; status: string; replayed?: boolean }>("POST", "/waitlist", body as unknown as Record<string, unknown>);
+  bible<{ token: string; status: string; replayed?: boolean; test_mode?: boolean }>("POST", "/waitlist", body as unknown as Record<string, unknown>);
 
 const wl = (token: string) => `/waitlist/${encodeURIComponent(token)}`;
 

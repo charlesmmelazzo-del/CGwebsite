@@ -6,7 +6,7 @@ import assert from "node:assert/strict";
 import { NextRequest } from "next/server";
 import {
   bible, BibleError, classifyFailure, mayRetry, createRequest, getSlots, idempotencyKeyFor,
-  createPaidBooking, getPaidQuote, lookupGuest, getWaitlist, type CreatePaidBookingBody,
+  createPaidBooking, getPaidQuote, lookupGuest, getWaitlist, setPaidRetryDelayForTests, type CreatePaidBookingBody,
 } from "../bible";
 import { money, seatingTimes, timesLabelWords, isWaitlistToken, isToken } from "../format";
 import { fromError } from "../route";
@@ -150,11 +150,40 @@ const body: CreateRequestBody = {
     website_event_id: "nye-2026", seating_id: 31, package_id: 44, kind: "table", table_id: 7, party_size: 4, policy_ack: true,
     guest: { first_name: "A", last_name: "B", email: "a@b.co", phone: "6305551234" },
   };
-  await test("a paid booking that times out is NOT retried (the Bible keys it only after Stripe answers)", async () => {
-    const calls = script([timeout()]);
-    await assert.rejects(createPaidBooking(paid, "key-abcdefghijklmnop"), (e: unknown) => e instanceof BibleError && !e.reached);
+  setPaidRetryDelayForTests(1);
+  const ok = { token: "t", status: "pending_payment", checkout_url: "https://checkout.stripe.com/c/pay/cs_test", hold_expires_at: null, total_cents: 57750, test_mode: true };
+  await test("a paid booking that times out is retried once with the SAME key (the Bible keeps the key with the hold)", async () => {
+    const calls = script([timeout(), { status: 200, body: { ...ok, replayed: true } }]);
+    const out = await createPaidBooking(paid, "key-abcdefghijklmnop");
+    assert.equal(calls.length, 2);
+    assert.equal(out.replayed, true);
+    assert.deepEqual(calls.map((c) => (c.init.headers as Record<string, string>)["Idempotency-Key"]), ["key-abcdefghijklmnop", "key-abcdefghijklmnop"]);
+  });
+  await test("a 502 from Stripe is retried once with the same key and resumes the same reservation", async () => {
+    const calls = script([{ status: 502, body: { error: "We couldn't start the payment. Please try again in a minute." } }, { status: 200, body: { ...ok, replayed: true } }]);
+    const out = await createPaidBooking(paid, "key-abcdefghijklmnop");
+    assert.equal(calls.length, 2);
+    assert.equal(out.checkout_url, ok.checkout_url);
+    assert.equal((calls[1].init.headers as Record<string, string>)["Idempotency-Key"], "key-abcdefghijklmnop");
+  });
+  await test("two 502s in a row give the guest the Bible's sentence", async () => {
+    script([{ status: 502, body: { error: "We couldn't start the payment. Please try again in a minute." } }, { status: 502, body: { error: "We couldn't start the payment. Please try again in a minute." } }]);
+    await assert.rejects(createPaidBooking(paid, "key-abcdefghijklmnop"), (e: unknown) => e instanceof BibleError && e.status === 502 && /couldn't start the payment/.test(e.message));
+  });
+  await test("a 409 (e.g. pending hold) is not retried", async () => {
+    const calls = script([{ status: 409, body: { error: "You have a booking for X waiting for payment.", pending_hold: true } }]);
+    await assert.rejects(createPaidBooking(paid, "key-abcdefghijklmnop"), (e: unknown) => e instanceof BibleError && e.status === 409 && e.extra.pending_hold === true);
     assert.equal(calls.length, 1);
-    assert.equal((calls[0].init.headers as Record<string, string>)["Idempotency-Key"], "key-abcdefghijklmnop");
+  });
+  await test("pending_hold, resume_token and already_booked pass through to the browser", async () => {
+    const out = await fromError(new BibleError(409, "m", { pending_hold: true, resume_token: "tok", hold_expires_at: "2026-12-01T20:31:00.000Z", internal: 1 })).json();
+    assert.deepEqual(out, { error: "m", pending_hold: true, resume_token: "tok", hold_expires_at: "2026-12-01T20:31:00.000Z" });
+    const b2 = await fromError(new BibleError(409, "m2", { already_booked: true })).json();
+    assert.equal(b2.already_booked, true);
+  });
+  await test("a refused regular waitlist entry passes its reason and waitlist: false", async () => {
+    const out = await fromError(new BibleError(409, "That time is set aside for an event. There is no waitlist for it.", { reason: "event", waitlist: false })).json();
+    assert.deepEqual(out, { error: "That time is set aside for an event. There is no waitlist for it.", waitlist: false, reason: "event" });
   });
   await test("a paid booking that never connected IS retried with the same key", async () => {
     const calls = script([fetchFailed("ECONNREFUSED"), { status: 201, body: { token: "t", status: "pending_payment", checkout_url: "https://checkout.stripe.com/c/pay/cs_test", hold_expires_at: null, total_cents: 57750, test_mode: true } }]);

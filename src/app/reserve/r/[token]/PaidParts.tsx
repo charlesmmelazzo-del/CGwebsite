@@ -544,9 +544,11 @@ export function PaidPartyButton({
             {loading && !preview ? (
               <p role="status">Working out your refund…</p>
             ) : preview?.blocked ? (
-              <p className="p-3 text-[15px]" style={{ border: "1px solid var(--rv-warn)" }} role="alert">
-                {preview.message}
-              </p>
+              <div className="p-3 text-[15px]" style={{ border: "1px solid var(--rv-warn)" }} role="alert">
+                {preview.ga_full && <p className="font-medium mb-1">General admission is full.</p>}
+                {preview.add_guests && <p className="font-medium mb-1">Adding guests isn&apos;t done online.</p>}
+                <p>{preview.message}</p>
+              </div>
             ) : preview?.move_to_ga ? (
               <div className="p-3" style={{ border: "1px solid var(--rv-warn)", background: "color-mix(in srgb, var(--rv-warn) 12%, transparent)" }}>
                 <p className="font-medium">You will lose your table.</p>

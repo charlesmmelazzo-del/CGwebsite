@@ -19,6 +19,7 @@ export async function POST(req: NextRequest) {
   if (stop) return stop;
   const body = await readJson(req);
   if (looksLikeBot(body)) return silentOk();
+  // (A refused regular entry comes back as 409 { error, reason, waitlist: false }: the guest sees the Bible's sentence.)
 
   const party_size = intParam(body.party_size, 1, 100);
   if (party_size === null) return bad("Pick how many guests.");
@@ -65,7 +66,12 @@ export async function POST(req: NextRequest) {
 
   try {
     const out = await joinWaitlist(payload);
-    const result: WaitlistJoinResult = { ok: true, status: (out.status as WaitlistStatus) || "waiting", replayed: out.replayed === true };
+    const result: WaitlistJoinResult = {
+      ok: true,
+      status: (out.status as WaitlistStatus) || "waiting",
+      replayed: out.replayed === true,
+      test_mode: out.test_mode === true,
+    };
     return NextResponse.json(result);
   } catch (e) {
     return fromError(e, { req, bucket: "waitlist" });

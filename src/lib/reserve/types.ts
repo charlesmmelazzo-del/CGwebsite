@@ -32,10 +32,17 @@ export interface BibleConfig {
 
 export type CalendarStatus = "open" | "unavailable" | "event";
 
+/** Why a date or time can't be booked (Bible build 01, section 7b). Only "full" has a waitlist. */
+export type UnavailableReason = "full" | "closed" | "blackout" | "event" | "outside_window" | "party_size";
+
 export interface CalendarDay {
   date: string; // YYYY-MM-DD
   status: CalendarStatus;
   event: { id: number; website_event_id: string | null; title: string } | null;
+  /** Null when open. Absent on an older Bible. */
+  reason?: UnavailableReason | null;
+  /** True only when the day is booked up: offer the regular waitlist. */
+  waitlist?: boolean;
 }
 
 export interface SlotStart {
@@ -129,6 +136,8 @@ export interface ClosedReservation {
   date?: string;
   /** Paid events: true when the guest never finished paying and the hold ran out. */
   hold_expired?: boolean;
+  /** Paid events: the event, with its website id for "Start again". */
+  event?: { id: number; title: string; website_event_id: string | null } | null;
 }
 
 export interface OpenReservation {
@@ -412,6 +421,8 @@ export interface GuestPayment {
   can_reduce: boolean;
   reduce_options?: ReduceOption[];
   add_guests_message: string;
+  /** The event's website id (link "Start again" to it). Absent on an older Bible. */
+  website_event_id?: string | null;
 }
 
 // ── Waitlist (build 01, section 7.5) ──────────────────────────────────────────
@@ -451,4 +462,6 @@ export interface WaitlistJoinResult {
   status: WaitlistStatus;
   /** True when the guest was already on this list (one entry per seating or date). */
   replayed: boolean;
+  /** The entry was made from a test copy of the site. */
+  test_mode: boolean;
 }

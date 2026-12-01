@@ -45,7 +45,13 @@ export function badToken(token: string): NextResponse | null {
  * reservations), and for paid events the sold-out / waitlist flags and the
  * smaller-party preview. Nothing else the Bible sends with an error is passed on.
  */
-const PASS_EXTRA = ["sold_out", "remaining", "waitlist", "taken", "needs_confirmation", "preview"] as const;
+const PASS_EXTRA = [
+  "sold_out", "remaining", "waitlist", "taken", "needs_confirmation", "preview",
+  // A second booking in the same seating: an unpaid hold (with resume_token when the guest proved who they are) or a paid one.
+  "pending_hold", "resume_token", "hold_expires_at", "already_booked",
+  // Regular waitlist refused: why ("available", "closed", …).
+  "reason",
+] as const;
 
 /**
  * Pass the Bible's friendly message (and only that, plus the extras above) back to the browser.

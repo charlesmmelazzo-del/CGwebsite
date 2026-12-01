@@ -25,13 +25,16 @@ const NOT_FOUND = "We couldn't find that reservation. Check the link in your ema
 
 /**
  * Where "Start again" sends a guest whose paid booking wasn't finished: the
- * event's booking sheet. An open booking names its website event; a closed one
- * only carries the Bible's own event id, so it is matched against the website's
- * upcoming events. Falls back to the Events page.
+ * event's booking sheet, from the website event id the Bible sends. Only an
+ * older Bible without it needs the match against the website's upcoming events.
+ * Falls back to the Events page.
  */
 async function eventHrefFor(r: GuestReservation | null): Promise<string> {
   if (!r || !r.payment) return "/events";
-  if (!r.closed && r.event?.website_event_id) return `/events?event=${encodeURIComponent(r.event.website_event_id)}`;
+  // The Bible names the event's website id on paid bookings (payment.website_event_id, and event on closed ones).
+  const wid = r.payment.website_event_id || r.event?.website_event_id;
+  if (wid) return `/events?event=${encodeURIComponent(wid)}`;
+  // Fallback for an older Bible without those fields.
   // Only an unfinished (hold ran out) booking offers "Start again"; skip the lookup otherwise.
   const bibleId = r.closed && r.hold_expired ? r.event_id : null;
   if (!bibleId) return "/events";

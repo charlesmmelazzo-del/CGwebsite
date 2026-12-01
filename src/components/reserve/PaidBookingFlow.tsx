@@ -97,6 +97,8 @@ export default function PaidBookingFlow({
   const [paying, setPaying] = useState(false);
   const [payError, setPayError] = useState("");
   const [payWaitlist, setPayWaitlist] = useState(false);
+  /** A hold this guest already has in the seating (409 pending_hold with resume_token): where to finish paying. */
+  const [resumeHref, setResumeHref] = useState<string | null>(null);
 
   const [waitlist, setWaitlist] = useState<WaitlistTarget | null>(null);
   const [pending, setPending] = useState<{ token: string; checkout_url: string | null; holdUntil: string | null } | null>(null);
@@ -257,6 +259,7 @@ export default function PaidBookingFlow({
   function review() {
     setPayError("");
     setPayWaitlist(false);
+    setResumeHref(null);
     if (!quote || !quote.available) return;
     if (!who.current?.value()) return;
     setAgreed(false);
@@ -306,6 +309,10 @@ export default function PaidBookingFlow({
       const err = e instanceof ApiError ? e : null;
       setPayError(err ? err.message : GENERIC_ERROR);
       if (err?.body.waitlist === true || err?.body.sold_out === true) setPayWaitlist(true);
+      // Already holding a spot in this seating: the Bible's sentence, plus a way back to that booking when it gave one.
+      if (err?.body.pending_hold === true && typeof err.body.resume_token === "string" && /^[A-Za-z0-9_-]{20,100}$/.test(err.body.resume_token)) {
+        setResumeHref(`/reserve/r/${encodeURIComponent(err.body.resume_token)}`);
+      }
       if (err?.body.taken === true || err?.body.sold_out === true || err?.body.remaining !== undefined) {
         setTableId(null);
         reload();
@@ -665,6 +672,11 @@ export default function PaidBookingFlow({
           )}
 
           <ErrorNote>{payError}</ErrorNote>
+          {resumeHref && (
+            <a className="rv-btn mt-3" href={resumeHref}>
+              Finish paying for that booking
+            </a>
+          )}
           {payWaitlist && (
             <button type="button" className="rv-btn rv-btn-ghost mt-3" onClick={() => openWaitlist(seating, kind ?? undefined)}>
               Join the waitlist

@@ -166,6 +166,19 @@ export default function SlotPicker({
     return () => ctrl.abort();
   }, [slotsFor, refreshKey]);
 
+  // Reserve page: a picked day with nothing open offers the waitlist only when the Bible says it's booked up.
+  const [dayWaitlist, setDayWaitlist] = useState<string | null>(null);
+  const hasWaitlist = !!onWaitlist;
+  useEffect(() => {
+    setDayWaitlist(null);
+    if (!hasWaitlist || !date || slotsLoading || !slots || slots.length > 0 || slotsError) return;
+    const ctrl = new AbortController();
+    api<{ waitlist: boolean }>(`/api/reserve/availability?date=${date}&party=${party}`, { signal: ctrl.signal })
+      .then((a) => setDayWaitlist(a.waitlist === true ? date : null))
+      .catch(() => {});
+    return () => ctrl.abort();
+  }, [hasWaitlist, date, party, slots, slotsLoading, slotsError]);
+
   const chosenSpace = useMemo(() => slots?.find((s) => spaceKey(s) === space) ?? null, [slots, space]);
   const chosenStart = useMemo(() => chosenSpace?.starts.find((s) => s.start_min === startMin) ?? null, [chosenSpace, startMin]);
 
@@ -318,7 +331,7 @@ export default function SlotPicker({
                   .
                 </>
               )}
-              {onWaitlist && date && (
+              {onWaitlist && date && dayWaitlist === date && (
                 <>
                   {" "}
                   <button type="button" className="rv-link" onClick={() => onWaitlist(date)}>
@@ -410,16 +423,6 @@ export default function SlotPicker({
                 </div>
               )}
 
-              {/* Don't see the time you want? */}
-              {onWaitlist && date && (
-                <p className="text-sm mb-6 opacity-90">
-                  Don&apos;t see the time you want?{" "}
-                  <button type="button" className="rv-link" onClick={() => onWaitlist(date)}>
-                    Join the waitlist
-                  </button>
-                </p>
-              )}
-
               {/* Length */}
               {chosenStart && (
                 <div className="rv-step">
@@ -449,7 +452,7 @@ export default function SlotPicker({
         <Link href={PRIVATE_EVENT_HREF} className="rv-btn w-full">
           Ask about a private event
         </Link>
-        {onWaitlist && popup && (
+        {onWaitlist && popup?.waitlist === true && (
           <>
             <p className="mt-6 mb-3 opacity-90">Hoping a table opens up? We&apos;ll email you if one does.</p>
             <button
