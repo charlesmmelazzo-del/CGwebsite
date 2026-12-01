@@ -122,6 +122,13 @@ export interface ClosedReservation {
   cancelled_by?: "guest" | "staff" | null;
   /** The reason staff gave, for a staff cancellation or a denial; "" otherwise. */
   reason?: string;
+  /** Paid events: what was paid and refunded stays visible after the booking closes. */
+  payment?: GuestPayment | null;
+  /** Paid events: the Bible's own event id (not the website's). */
+  event_id?: number | null;
+  date?: string;
+  /** Paid events: true when the guest never finished paying and the hold ran out. */
+  hold_expired?: boolean;
 }
 
 export interface OpenReservation {
@@ -147,6 +154,8 @@ export interface OpenReservation {
   service?: { label: string; description: string } | null;
   can_confirm: boolean;
   policies: string[];
+  /** Paid events (build 01): payment summary and refund previews. null (or absent on an older Bible) otherwise. */
+  payment?: GuestPayment | null;
 }
 
 export type GuestReservation = ClosedReservation | OpenReservation;
@@ -161,6 +170,14 @@ export interface PartyChangeResult {
 export interface ReserveErrorBody {
   error: string;
   options?: SpaceSummary[];
+  /** Paid events: sold out / only N left / the table was just taken → offer the waitlist. */
+  sold_out?: boolean;
+  remaining?: number;
+  waitlist?: boolean;
+  taken?: boolean;
+  /** Paid party change: the table would be lost, ask the guest first. */
+  needs_confirmation?: boolean;
+  preview?: ReduceOption;
 }
 
 /** Content the admin edits for the Reserve page (stored on this site, not the Bible). */
@@ -199,6 +216,8 @@ export interface EventStatus {
   state: EventState;
   /** ISO 8601 with the bar's offset, e.g. 2026-12-01T00:00-06:00; null until confirmed. */
   opens_at: string | null;
+  /** Paid event (tickets through Stripe). Absent on an older Bible. */
+  paid?: boolean;
 }
 
 /** GET /events/:id — status, plus booking details when scheduled or open. */
@@ -216,4 +235,220 @@ export interface EventReservationInfo {
   enabled: boolean;
   state: EventState | null;
   opens_at: string | null;
+  /** Set up as a paid (ticketed) event in the CG Bible. */
+  paid?: boolean;
+}
+
+// ── Paid events (build 01) ────────────────────────────────────────────────────
+// All money is integer cents from the Bible. The website only formats it.
+
+export interface PaidFee {
+  cents: number;
+  label: string;
+  taxable: boolean;
+  refundable: boolean;
+}
+
+export interface PaidPackage {
+  id: number;
+  name: string;
+  tagline: string;
+  includes: string[];
+  price_cents: number;
+}
+
+export interface PaidTable {
+  table_id: number;
+  name: string;
+  min_guests: number;
+  max_guests: number;
+  fixed_size: boolean;
+  /** "This table is for parties of 4" / "For 2 to 4 guests" */
+  size_label: string;
+  fee: PaidFee | null;
+}
+
+export interface PaidSeating {
+  id: number;
+  name: string;
+  note: string;
+  /** The event date the seating starts on (a late seating that runs past midnight stays on it). */
+  date: string;
+  start_time: string;
+  end_time: string;
+  start_min: number;
+  /** May pass 1440 (1470 = 12:30 AM the next morning). */
+  end_min: number;
+  starts_at: string;
+  ends_at: string;
+  times_label: string;
+  packages: PaidPackage[];
+  general_admission: {
+    rooms: string[];
+    remaining: number;
+    sold_out: boolean;
+    max_party: number;
+    fee: PaidFee | null;
+  } | null;
+  /** Only tables that are free right now. */
+  tables: PaidTable[];
+  tables_offered: boolean;
+  tables_sold_out: boolean;
+  sold_out: boolean;
+  /** False once the seating has started. */
+  on_sale: boolean;
+}
+
+/** GET /events/:id for a paid event that is open or scheduled. */
+export interface PaidEventBooking extends EventStatus {
+  paid: true;
+  test_mode: boolean;
+  /** False: no Stripe key for this mode; don't offer checkout. */
+  payments_ready: boolean;
+  seatings: PaidSeating[];
+  tax: { label: string; percent: string };
+  cancellation_fee_cents: number;
+  cancellation_fee_taxable: boolean;
+  refund_cutoff: string | null;
+  refund_cutoff_at: string | null;
+  refund_cutoff_words: string;
+  hold_minutes: number;
+  policies: string[];
+  min_age: number | null;
+}
+
+export type PaidKind = "ga" | "table";
+
+export interface PriceLine {
+  kind: "tickets" | "fee" | "tax" | string;
+  label: string;
+  quantity?: number;
+  unit_cents?: number;
+  cents: number;
+}
+
+/** POST /events/:id/quote */
+export interface PaidQuote {
+  tickets_cents: number;
+  fee_cents: number;
+  taxable_cents: number;
+  tax_cents: number;
+  total_cents: number;
+  tax_percent: string;
+  lines: PriceLine[];
+  seating_id: number;
+  package_id: number;
+  kind: PaidKind;
+  table_id: number | null;
+  party_size: number;
+  available: boolean;
+  message: string;
+}
+
+/** What /api/reserve/paid-bookings hands the browser. */
+export interface PaidBookingStart {
+  /** Where to send the guest: Stripe's hosted checkout page. */
+  checkout_url?: string | null;
+  /** Instead of checkout: the guest's own page (a replay of a booking that is no longer waiting for payment). */
+  reservation_url?: string | null;
+  /** The guest's private reservation token (it is also in Stripe's return links). */
+  token: string;
+  hold_expires_at: string | null;
+  test_mode: boolean;
+}
+
+export interface CancelPreview {
+  refund_cents: number;
+  refund_tax_cents?: number;
+  kept_cents: number;
+  kept_words?: string;
+  before_cutoff: boolean;
+  refund_cutoff?: string | null;
+  /** Unpaid hold: nothing was charged. */
+  pending?: boolean;
+  /** The Bible's plain sentence: show it before the guest confirms. */
+  message: string;
+}
+
+export interface ReduceOption {
+  party_size: number;
+  from: number;
+  blocked: boolean;
+  move_to_ga?: boolean;
+  needs_confirmation?: boolean;
+  refund_cents?: number;
+  refund_tax_cents?: number;
+  /** Blocked because general admission is full. */
+  ga_full?: boolean;
+  add_guests?: boolean;
+  message: string;
+}
+
+export type PaymentStatus = "pending" | "paid" | "partially_refunded" | "refunded" | "expired";
+
+/** `payment` on GET /r/:token for a paid booking. */
+export interface GuestPayment {
+  status: PaymentStatus;
+  pending: boolean;
+  /** While pending and the hold hasn't run out: lets the guest go back to pay. */
+  checkout_url: string | null;
+  hold_expires_at: string | null;
+  test_mode: boolean;
+  seating: { id: number; name: string; times_label: string };
+  package: { name: string; tagline: string; includes: string[] };
+  space: string;
+  general_admission: boolean;
+  lines: PriceLine[];
+  tax_cents: number;
+  total_paid_cents: number;
+  refunded_cents: number;
+  refunds: { amount_cents: number; status: string; created_at: string }[];
+  refund_cutoff: string | null;
+  refund_cutoff_at: string | null;
+  refund_cutoff_words: string;
+  before_cutoff: boolean;
+  can_cancel: boolean;
+  cancel_preview: CancelPreview | null;
+  can_reduce: boolean;
+  reduce_options?: ReduceOption[];
+  add_guests_message: string;
+}
+
+// ── Waitlist (build 01, section 7.5) ──────────────────────────────────────────
+
+export type WaitlistWant = "ga" | "table" | "either";
+
+export type WaitlistStatus = "waiting" | "offered" | "accepted" | "expired" | "left" | "removed";
+
+export interface WaitlistView {
+  kind: "event" | "regular";
+  status: WaitlistStatus;
+  party_size: number;
+  date: string;
+  /** Plain words: "Saturday, December 12, starting between 6:00 PM and 8:00 PM, party of 4" */
+  what: string;
+  want: WaitlistWant | null;
+  event: { id: number; title: string; website_event_id: string | null } | null;
+  seating_id: number | null;
+  time_from: string | null;
+  time_to: string | null;
+  offer: {
+    date: string;
+    start_time: string;
+    end_time: string;
+    start_min: number;
+    end_min: number;
+    space: string;
+    expires_at: string;
+  } | null;
+  can_leave: boolean;
+  can_accept: boolean;
+  test_mode: boolean;
+}
+
+export interface WaitlistJoinResult {
+  ok: true;
+  status: WaitlistStatus;
+  /** True when the guest was already on this list (one entry per seating or date). */
+  replayed: boolean;
 }

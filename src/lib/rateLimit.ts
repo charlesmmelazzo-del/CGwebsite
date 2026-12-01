@@ -17,6 +17,9 @@ export const LIMITS = {
   lookup:         { max: 10,  windowMs: HOUR },
   "guest-action": { max: 30,  windowMs: HOUR },
   read:           { max: 120, windowMs: HOUR },
+  // Paid event bookings (each one holds a spot while the guest pays) and waitlist sign-ups.
+  "paid-booking": { max: 10,  windowMs: HOUR },
+  waitlist:       { max: 10,  windowMs: HOUR },
   // Passport: sign-in attempts per IP (the Bible also locks one email after 5 misses),
   // sign-up and forgot-password like the Reserve page's forms, and ordinary member requests.
   "passport-signin": { max: 20,  windowMs: HOUR },

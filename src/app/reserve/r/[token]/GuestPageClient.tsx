@@ -7,6 +7,8 @@ import type { ClosedReservation, GuestReservation, OpenReservation, ReserveFaq, 
 import { dateLong, dateShort, lengthLabel, serviceName, telHref, time12, timeRange } from "@/lib/reserve/format";
 import SlotPicker, { type Selection } from "@/components/reserve/SlotPicker";
 import { api, ApiError, Choice, ErrorNote, FaqModal, GENERIC_ERROR, Modal, RvRoot, ServiceInfoButton, Stepper, type RvTheme } from "@/components/reserve/ui";
+import TestModeBanner from "@/components/reserve/TestModeBanner";
+import { ClosedPaid, PaidCancelButton, PaidPartyButton, PaidStatusBanner, PaymentSummary, PendingPayment, seatingWords } from "./PaidParts";
 
 const POLL_MS = 20_000;
 const LATE_OPTIONS = [5, 10, 15, 20, 30];
@@ -32,6 +34,8 @@ export default function GuestPageClient({
   partyRange,
   bookingOpen,
   theme,
+  checkout = null,
+  eventHref = "/events",
 }: {
   token: string;
   initial: GuestReservation | null;
@@ -42,6 +46,10 @@ export default function GuestPageClient({
   /** False while new bookings are switched off in the admin — hides the link to /reserve. */
   bookingOpen: boolean;
   theme: RvTheme;
+  /** Paid events: back from Stripe (?checkout=success|cancelled). Never taken as proof of payment. */
+  checkout?: "success" | "cancelled" | null;
+  /** Paid events: where "Start again" goes (the event's booking sheet). */
+  eventHref?: string;
 }) {
   const [view, setView] = useState<GuestReservation | null>(initial);
 
@@ -57,10 +65,21 @@ export default function GuestPageClient({
               </a>
             </p>
           </div>
+        ) : view.closed && view.payment ? (
+          <ClosedPaid view={view} eventHref={eventHref} />
         ) : view.closed ? (
           <Closed view={view} bookingOpen={bookingOpen} />
         ) : (
-          <OpenView token={token} view={view} setView={setView} faq={faq} phone={phone} partyRange={partyRange} />
+          <OpenView
+            token={token}
+            view={view}
+            setView={setView}
+            faq={faq}
+            phone={phone}
+            partyRange={partyRange}
+            checkout={checkout}
+            eventHref={eventHref}
+          />
         )}
       </div>
     </RvRoot>
@@ -108,6 +127,8 @@ function OpenView({
   faq,
   phone,
   partyRange,
+  checkout,
+  eventHref,
 }: {
   token: string;
   view: OpenReservation;
@@ -115,8 +136,12 @@ function OpenView({
   faq: ReserveFaq[];
   phone: string;
   partyRange: { min: number; max: number };
+  checkout: "success" | "cancelled" | null;
+  eventHref: string;
 }) {
   const base = `/api/reserve/r/${token}`;
+  const payment = view.payment ?? null;
+  const pendingPay = !!payment?.pending;
   const [faqOpen, setFaqOpen] = useState(false);
   const [busy, setBusy] = useState<string | null>(null);
   const [actionError, setActionError] = useState("");
@@ -174,6 +199,20 @@ function OpenView({
 
   const dayOf = isDayOf(view);
   const [notice, setNotice] = useState("");
+
+  // Paid events: once Stripe's confirmation has reached the Bible, say so and drop ?checkout from the address.
+  const wasPending = useRef(pendingPay);
+  useEffect(() => {
+    if (wasPending.current && payment && !payment.pending) {
+      setNotice("Payment received. You're all set, and we've emailed your confirmation");
+    }
+    wasPending.current = pendingPay;
+    if (payment && !payment.pending && /[?&]checkout=/.test(window.location.search)) {
+      const url = new URL(window.location.href);
+      url.searchParams.delete("checkout");
+      window.history.replaceState(null, "", url.pathname + url.search + url.hash);
+    }
+  }, [payment, pendingPay]);
   useEffect(() => {
     if (!notice) return;
     const t = setTimeout(() => setNotice(""), 8000);
@@ -182,7 +221,14 @@ function OpenView({
 
   return (
     <div className="rv-step">
-      <StatusBanner status={view.status} />
+      {payment?.test_mode && <TestModeBanner className="mb-4" />}
+      {pendingPay ? (
+        <PendingPayment view={view} base={base} checkout={checkout} refresh={refresh} setView={setView} eventHref={eventHref} />
+      ) : payment ? (
+        <PaidStatusBanner view={view} />
+      ) : (
+        <StatusBanner status={view.status} />
+      )}
       {notice && (
         <p className="mt-3 p-3 text-sm" role="status" style={{ border: "1px solid var(--rv-ok)", background: "var(--rv-soft)" }}>
           {notice}.
@@ -197,8 +243,19 @@ function OpenView({
         <dl className="grid grid-cols-[auto,1fr] gap-x-6 gap-y-2 text-[15px]">
           <dt className="rv-label self-center">Date</dt>
           <dd>{dateLong(view.date)}</dd>
-          <dt className="rv-label self-center">Time</dt>
-          <dd>{timeRange(view.start_min, view.end_min)}</dd>
+          {payment ? (
+            <>
+              <dt className="rv-label self-center">Seating</dt>
+              <dd>{payment.seating.name}</dd>
+              <dt className="rv-label self-center">Time</dt>
+              <dd>{seatingWords(payment)}</dd>
+            </>
+          ) : (
+            <>
+              <dt className="rv-label self-center">Time</dt>
+              <dd>{timeRange(view.start_min, view.end_min)}</dd>
+            </>
+          )}
           {view.service?.label?.trim() && (
             <>
               <dt className="rv-label self-center">Service</dt>
@@ -208,12 +265,16 @@ function OpenView({
               </dd>
             </>
           )}
-          <dt className="rv-label self-center">Length</dt>
-          <dd>{lengthLabel(view.minutes)}</dd>
+          {!payment && (
+            <>
+              <dt className="rv-label self-center">Length</dt>
+              <dd>{lengthLabel(view.minutes)}</dd>
+            </>
+          )}
           <dt className="rv-label self-center">Party</dt>
           <dd>{view.party_size}</dd>
           <dt className="rv-label self-center">Where</dt>
-          <dd>{view.space.name}</dd>
+          <dd>{payment ? payment.space : view.space.name}</dd>
           {view.event && (
             <>
               <dt className="rv-label self-center">Event</dt>
@@ -243,7 +304,31 @@ function OpenView({
         </div>
       )}
 
+      {/* ── Paid events: what was paid ── */}
+      {payment && <PaymentSummary payment={payment} />}
+
       {/* ── Buttons ── */}
+      {payment ? (
+        // A paid booking: fixed seating times (no time change), smaller party and cancel with refund previews.
+        !pendingPay && (
+          <section className="space-y-6 mb-10" aria-label="Manage your booking">
+            <ConfirmButton view={view} busy={busy === "confirm"} onConfirm={() => act("confirm")} />
+            <div className="flex flex-wrap gap-2">
+              {dayOf && <LateButton onSend={(m) => act("late", { minutes: m })} busy={busy === "late"} />}
+              <PaidPartyButton view={view} base={base} setView={setView} onDone={setNotice} />
+              {payment.can_cancel && (
+                <PaidCancelButton
+                  base={base}
+                  payment={payment}
+                  onCancel={(reason) => act("cancel", { reason, paid: true })}
+                  busy={busy === "cancel"}
+                />
+              )}
+            </div>
+            <ErrorNote>{actionError}</ErrorNote>
+          </section>
+        )
+      ) : (
       <section className="space-y-6 mb-10" aria-label="Manage your reservation">
         <ConfirmButton view={view} busy={busy === "confirm"} onConfirm={() => act("confirm")} />
 
@@ -257,12 +342,15 @@ function OpenView({
         </div>
         <ErrorNote>{actionError}</ErrorNote>
       </section>
+      )}
 
-      {/* ── Messages ── */}
-      <Messages view={view} onSend={(body) => act("message", { body })} busy={busy === "message"} />
-
-      {/* ── Notes ── */}
-      <Notes initial={view.guest_notes} onSave={(notes) => act("notes", { notes })} busy={busy === "notes"} />
+      {/* ── Messages and notes (a paid booking gets them once it's paid) ── */}
+      {!pendingPay && (
+        <>
+          <Messages view={view} onSend={(body) => act("message", { body })} busy={busy === "message"} />
+          <Notes initial={view.guest_notes} onSave={(notes) => act("notes", { notes })} busy={busy === "notes"} />
+        </>
+      )}
 
       {/* ── FAQ + footer ── */}
       {faq.length > 0 && (

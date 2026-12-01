@@ -41,7 +41,14 @@ export function badToken(token: string): NextResponse | null {
 }
 
 /**
- * Pass the Bible's friendly message (and only that, plus party options) back to the browser.
+ * Extra fields from a Bible error the browser may see: party options (regular
+ * reservations), and for paid events the sold-out / waitlist flags and the
+ * smaller-party preview. Nothing else the Bible sends with an error is passed on.
+ */
+const PASS_EXTRA = ["sold_out", "remaining", "waitlist", "taken", "needs_confirmation", "preview"] as const;
+
+/**
+ * Pass the Bible's friendly message (and only that, plus the extras above) back to the browser.
  * With `limit`, a call that never got an answer from the Bible gives the guest's rate-limit hit back.
  */
 export function fromError(e: unknown, limit?: { req: NextRequest; bucket: BucketName }): NextResponse {
@@ -49,6 +56,7 @@ export function fromError(e: unknown, limit?: { req: NextRequest; bucket: Bucket
   if (e instanceof BibleError) {
     const body: Record<string, unknown> = { error: e.message };
     if (Array.isArray(e.extra.options)) body.options = e.extra.options;
+    for (const k of PASS_EXTRA) if (e.extra[k] !== undefined) body[k] = e.extra[k];
     return NextResponse.json(body, { status: e.status });
   }
   console.error("[reserve]", e instanceof Error ? e.message : e);

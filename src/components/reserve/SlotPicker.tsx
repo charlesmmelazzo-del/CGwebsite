@@ -62,6 +62,7 @@ export default function SlotPicker({
   spaceLabel = (s) => `${s.name} · ${s.min_guests}–${s.max_guests}`,
   noSlots,
   currentDate,
+  onWaitlist,
 }: {
   party: number;
   mode: "new" | "change";
@@ -81,6 +82,8 @@ export default function SlotPicker({
   noSlots?: ReactNode;
   /** Change mode: the reservation's own date, always selectable (its own booking is what fills it). */
   currentDate?: string;
+  /** Reserve page: offer "Join the waitlist" where a date or time is unavailable (build 01, section 7.5). */
+  onWaitlist?: (date: string) => void;
 }) {
   /** A date the guest can't pick. New bookings open a pop-up instead; time changes just can't choose it. */
   const blocked = (d: CalendarDay) => d.status !== "open" && !(mode === "change" && d.date === currentDate);
@@ -315,6 +318,15 @@ export default function SlotPicker({
                   .
                 </>
               )}
+              {onWaitlist && date && (
+                <>
+                  {" "}
+                  <button type="button" className="rv-link" onClick={() => onWaitlist(date)}>
+                    Join the waitlist for this day
+                  </button>
+                  .
+                </>
+              )}
             </p>
           ) : (
             <div className={slotsLoading ? "opacity-60 transition-opacity" : ""}>
@@ -398,6 +410,16 @@ export default function SlotPicker({
                 </div>
               )}
 
+              {/* Don't see the time you want? */}
+              {onWaitlist && date && (
+                <p className="text-sm mb-6 opacity-90">
+                  Don&apos;t see the time you want?{" "}
+                  <button type="button" className="rv-link" onClick={() => onWaitlist(date)}>
+                    Join the waitlist
+                  </button>
+                </p>
+              )}
+
               {/* Length */}
               {chosenStart && (
                 <div className="rv-step">
@@ -427,6 +449,22 @@ export default function SlotPicker({
         <Link href={PRIVATE_EVENT_HREF} className="rv-btn w-full">
           Ask about a private event
         </Link>
+        {onWaitlist && popup && (
+          <>
+            <p className="mt-6 mb-3 opacity-90">Hoping a table opens up? We&apos;ll email you if one does.</p>
+            <button
+              type="button"
+              className="rv-btn rv-btn-ghost w-full"
+              onClick={() => {
+                const d = popup.date;
+                setPopup(null);
+                onWaitlist(d);
+              }}
+            >
+              Join the waitlist
+            </button>
+          </>
+        )}
       </Modal>
       <Modal
         open={!!popup && popup.status === "event"}

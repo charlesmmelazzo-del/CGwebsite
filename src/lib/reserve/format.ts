@@ -143,3 +143,52 @@ export function opensAtLabel(iso: string, { weekday = true }: { weekday?: boolea
 export function isWebsiteEventId(v: string): boolean {
   return v.length > 0 && v.length <= 100 && /^[^\s/\\?#%]+$/.test(v);
 }
+
+// ── Paid events (build 01) ────────────────────────────────────────────────────
+
+/**
+ * Integer cents from the Bible → "$1,234.50". Formatting only: every amount a
+ * guest sees comes from the Bible. `short` drops ".00" on whole dollars ("$25").
+ */
+export function money(cents: number, { short = false }: { short?: boolean } = {}): string {
+  if (!Number.isFinite(cents)) return "";
+  const neg = cents < 0;
+  const abs = Math.abs(Math.round(cents));
+  const dollars = Math.floor(abs / 100);
+  const rest = abs % 100;
+  const whole = dollars.toString().replace(/\B(?=(\d{3})+(?!\d))/g, ",");
+  const text = short && rest === 0 ? `$${whole}` : `$${whole}.${String(rest).padStart(2, "0")}`;
+  return neg ? `-${text}` : text;
+}
+
+/** A seating's times: 1260, 1470 → "9:00 PM to 12:30 AM" (it stays on the date it starts). */
+export function seatingTimes(startMin: number, endMin: number): string {
+  return `${time12(startMin)} to ${time12(endMin)}`;
+}
+
+/** The Bible's "9:00 PM – 12:30 AM" in the website's wording ("9:00 PM to 12:30 AM"). */
+export function timesLabelWords(label: string): string {
+  return label.replace(/\s*[–—-]\s*/, " to ");
+}
+
+/** An ISO time (e.g. a hold's end) as the bar's clock time: "8:31 PM". */
+export function barClock(iso: string | null | undefined): string {
+  if (!iso) return "";
+  const d = new Date(iso);
+  if (Number.isNaN(d.getTime())) return "";
+  return new Intl.DateTimeFormat("en-US", { timeZone: BAR_TIME_ZONE, hour: "numeric", minute: "2-digit" }).format(d);
+}
+
+/** An ISO time as "Sat, Dec 12 at 8:31 PM" in the bar's time zone. */
+export function barDateTime(iso: string | null | undefined): string {
+  return iso ? opensAtLabel(iso) : "";
+}
+
+/** Waitlist tokens: base64url, 32 characters today (the Bible accepts 20 or more). */
+export const WAITLIST_TOKEN_RE = /^[A-Za-z0-9_-]{20,100}$/;
+export function isWaitlistToken(v: string): boolean {
+  return WAITLIST_TOKEN_RE.test(v);
+}
+
+/** The only contact email shown to guests. */
+export const CONTACT_EMAIL = "cheers@cgcocktails.com";

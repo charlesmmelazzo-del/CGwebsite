@@ -75,4 +75,20 @@ logged as `[reserve] Bible <METHOD> <path> failed: phase=… error=… elapsed=�
 and calls slower than 1 s are logged as `slow`. A call that never got an
 answer from the Bible doesn't count toward the guest's rate limit.
 
+**Paid events and the waitlist (build 01).** A paid event (set up entirely in
+the Bible) shows "Get tickets" on the Events page. The booking sheet picks a
+seating, general admission or a table, the guest's details and the Bible's
+quote, then `POST /api/reserve/paid-bookings` asks the Bible to hold the spot
+and create a Stripe Checkout Session; the browser is sent to the URL the Bible
+returns. The website has no Stripe keys and never sends an amount. Stripe
+returns the guest to `/reserve/r/<token>?checkout=success|cancelled`; the page
+polls the Bible until it reports the payment (the return link is never proof
+of payment). New routes: `/api/reserve/events/<id>/quote`, `/paid-bookings`
+and `POST /waitlist` follow the Reserve switch; `/api/reserve/r/<token>/cancel-preview`,
+`/party-preview` and `/api/reserve/waitlist/<token>/…` keep working like the
+guest's own link. Email links: `/reserve/waitlist/<token>` (waitlist entry) and
+`/events/<website event id>` (redirects to `/events?event=<id>`). A copy of the
+site that is not the live origin books in Stripe test mode and shows a
+"TEST MODE" banner, as the Bible decides from `site_origin`.
+
 Tests: `npm run test:reserve`.

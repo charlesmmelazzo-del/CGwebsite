@@ -448,7 +448,7 @@ export default function EventsEditor({ tab }: { tab: "calendar" | "host" }) {
                 {event.description && <p className="text-gray-400 text-xs mt-1 truncate">{event.description}</p>}
                 {event.reservations?.enabled && (
                   <span className={`inline-block mt-1.5 text-[10px] tracking-wide px-1.5 py-0.5 border rounded-sm ${stateTagCls(event.reservations)}`}>
-                    Reservations · {reservationStateLabel(event.reservations)}
+                    {event.reservations.paid ? "Paid tickets" : "Reservations"} · {reservationStateLabel(event.reservations)}
                   </span>
                 )}
               </div>
@@ -738,7 +738,7 @@ export default function EventsEditor({ tab }: { tab: "calendar" | "host" }) {
                         ? "Reservations can be turned on for one-time events only."
                         : editing.reservationsEnabled === undefined
                           ? BIBLE_UNREACHABLE
-                          : "Guests will be able to reserve a table for this event from the Events page. After you save, finish the setup in the CG Bible: Comms → Reservations → Settings → Events."}
+                          : "Guests will be able to reserve a table for this event from the Events page. After you save, finish the setup in the CG Bible: Comms → Reservations → Settings → Events. For a ticketed (paid) event, turn on Paid event there; prices, seatings and payment are all set up in the CG Bible."}
                     </span>
                     {!isWeekly && !editing.id && extraDates.filter(Boolean).length > 0 && editing.reservationsEnabled && (
                       <span className="block text-xs text-gray-400 mt-1">Each date becomes its own event with its own setup in the CG Bible.</span>

@@ -17,7 +17,7 @@ function barToday(): string {
 function toInfo(st: EventStatus | undefined): EventReservationInfo {
   if (!st) return { enabled: false, state: null, opens_at: null };
   const enabled = st.state !== "closed" || st.date < barToday();
-  return { enabled, state: st.state, opens_at: st.opens_at };
+  return { enabled, state: st.state, opens_at: st.opens_at, ...(st.paid ? { paid: true } : {}) };
 }
 
 function bibleMessage(e: unknown): string {
