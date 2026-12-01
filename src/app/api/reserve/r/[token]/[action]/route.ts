@@ -26,7 +26,10 @@ export async function POST(req: NextRequest, { params }: { params: { token: stri
       case "confirm":
         return NextResponse.json(await B.confirm(token));
       case "cancel":
-        return NextResponse.json(await B.cancel(token, s(body.reason, 500)));
+        // A paid booking (the page says so) waits for Stripe's refund, so it gets a longer timeout. The Bible applies the refund rules either way.
+        return NextResponse.json(
+          body.paid === true ? await B.cancelPaid(token, s(body.reason, 500)) : await B.cancel(token, s(body.reason, 500)),
+        );
       case "late": {
         const minutes = intParam(body.minutes, 5, 60);
         if (minutes === null) return bad("Pick how late you'll be.");
@@ -43,6 +46,11 @@ export async function POST(req: NextRequest, { params }: { params: { token: stri
       case "party": {
         const size = intParam(body.party_size, 1, 500);
         if (size === null) return bad("Pick a party size.");
+        if (body.paid === true) {
+          // Paid booking: smaller only, before the cutoff, with a refund; confirm_move_to_ga after the "you lose the table" warning.
+          const out = await B.reducePaidParty(token, size, body.confirm_move_to_ga === true);
+          return NextResponse.json(out.view ?? (await B.getReservation(token)));
+        }
         const mt = body.move_to && typeof body.move_to === "object" ? (body.move_to as Record<string, unknown>) : null;
         let moveTo: { room_id: number; table_id: number | null } | undefined;
         if (mt) {

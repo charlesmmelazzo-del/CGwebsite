@@ -5,6 +5,7 @@ import Link from "next/link";
 import type { BibleConfig, MaskedGuest } from "@/lib/reserve/types";
 import { dateLong, daysPhrase, isEmail, isUsPhone, serviceName, telHref, timeRange } from "@/lib/reserve/format";
 import SlotPicker, { PRIVATE_EVENT_HREF, type Selection } from "./SlotPicker";
+import WaitlistModal, { type WaitlistTarget } from "./WaitlistModal";
 import { api, ApiError, ErrorNote, GENERIC_ERROR, Honeypot, Modal, Stepper } from "./ui";
 
 type Identity =
@@ -97,6 +98,9 @@ export default function BookingFlow({
   const [sending, setSending] = useState(false);
   const [submitError, setSubmitError] = useState("");
   const [done, setDone] = useState<null | "requested" | "approved">(null);
+
+  // Reserve page only: the waitlist for a date or time that isn't available.
+  const [waitlist, setWaitlist] = useState<WaitlistTarget | null>(null);
 
   const detailsRef = useRef<HTMLElement>(null);
   const doneRef = useRef<HTMLDivElement>(null);
@@ -327,6 +331,7 @@ export default function BookingFlow({
           onChange={handleSelection}
           refreshKey={slotRefresh}
           phone={phone}
+          onWaitlist={(d) => setWaitlist({ kind: "regular", date: d, party, partyRange: { min, max } })}
           belowCalendar={
             rules && (
               <p className="text-sm mt-4 opacity-90">
@@ -504,6 +509,7 @@ export default function BookingFlow({
           <p className="opacity-80">No special policies.</p>
         )}
       </Modal>
+      {!event && <WaitlistModal open={!!waitlist} target={waitlist} onClose={() => setWaitlist(null)} />}
     </div>
   );
 }
