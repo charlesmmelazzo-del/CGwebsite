@@ -190,7 +190,7 @@ function ReservationLine({
   if (status.state === "pending") {
     return (
       <p className="text-xs mt-3 opacity-60" style={{ color: theme.text }}>
-        Check back soon to reserve a table.
+        {status.paid ? "Check back soon for tickets." : "Check back soon to reserve a table."}
       </p>
     );
   }
@@ -198,7 +198,7 @@ function ReservationLine({
     return (
       <div className="mt-3 flex flex-wrap items-center gap-x-4 gap-y-2">
         <p className="text-xs opacity-80" style={{ color: theme.text }}>
-          Reservations open {opensAtLabel(status.opens_at)}.
+          {status.paid ? "Tickets go on sale" : "Reservations open"} {opensAtLabel(status.opens_at)}.
         </p>
         <RemindMe event={event} opensAt={status.opens_at} theme={theme} />
       </div>
@@ -214,7 +214,7 @@ function ReservationLine({
         }}
         className="mt-4 inline-block w-full sm:w-auto text-center px-6 py-3 bg-[#C97D5A] text-white text-xs tracking-widest uppercase hover:bg-[#b86d4a] transition-colors"
       >
-        Book a table
+        {status.paid ? "Get tickets" : "Book a table"}
       </button>
     );
   }

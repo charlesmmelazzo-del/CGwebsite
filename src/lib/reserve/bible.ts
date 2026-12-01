@@ -13,6 +13,14 @@ import type {
   SpaceSummary,
   EventStatus,
   EventBooking,
+  PaidQuote,
+  PaidKind,
+  NewGuest,
+  CancelPreview,
+  ReduceOption,
+  WaitlistView,
+  WaitlistWant,
+  UnavailableReason,
 } from "./types";
 
 /**
@@ -108,13 +116,26 @@ export function mayRetry(method: Method, kind: FailureKind, idempotent: boolean)
   return method === "GET" || idempotent;
 }
 
-const pathForLog = (path: string) => path.replace(/\/r\/[^/?]+/, "/r/…").replace(/\?.*$/, "");
+const pathForLog = (path: string) =>
+  path.replace(/\/r\/[^/?]+/, "/r/…").replace(/\/waitlist\/[^/?]+/, "/waitlist/…").replace(/\?.*$/, "");
 
 export async function bible<T>(
   method: Method,
   path: string,
   body?: Record<string, unknown>,
-  opts: { idempotencyKey?: string } = {},
+  opts: {
+    idempotencyKey?: string;
+    /** Per-attempt timeout instead of the read/write default. */
+    timeoutMs?: number;
+    /**
+     * False: retry only when nothing reached the Bible (connect failure), even
+     * with an Idempotency-Key. For calls whose key the Bible records only after
+     * the work is done (a paid booking waits for Stripe first).
+     */
+    retryAfterSend?: boolean;
+    /** Show the Bible's own sentence for a 502/503 it answered itself (e.g. "Online payment is not set up yet…"). */
+    serverMessages?: boolean;
+  } = {},
 ): Promise<T> {
   const key = process.env.RESERVATIONS_SYNC_KEY;
   if (!key) throw new BibleError(503, UNAVAILABLE_MESSAGE);
@@ -129,8 +150,8 @@ export async function bible<T>(
     payload = JSON.stringify({ ...(body ?? {}), ...(origin ? { site_origin: origin } : {}) });
   }
 
-  const idempotent = !!opts.idempotencyKey;
-  const timeoutMs = method === "GET" ? READ_TIMEOUT_MS : WRITE_TIMEOUT_MS;
+  const idempotent = !!opts.idempotencyKey && opts.retryAfterSend !== false;
+  const timeoutMs = opts.timeoutMs ?? (method === "GET" ? READ_TIMEOUT_MS : WRITE_TIMEOUT_MS);
   const started = Date.now();
   let res: Response | null = null;
   for (let attempt = 1; attempt <= 2 && !res; attempt++) {
@@ -150,7 +171,7 @@ export async function bible<T>(
       });
     } catch (e) {
       const f = classifyFailure(e);
-      const retry = attempt === 1 && mayRetry(method, f.kind, idempotent);
+      const retry = attempt === 1 && (opts.retryAfterSend === false ? f.kind === "connect" : mayRetry(method, f.kind, idempotent));
       console.error(
         `[reserve] Bible ${method} ${pathForLog(path)} failed: phase=${f.kind} error=${f.name}${f.code && f.code !== f.name ? `/${f.code}` : ""} ` +
           `elapsed=${Date.now() - t0}ms total=${Date.now() - started}ms attempt=${attempt}${retry ? " → retrying" : ""}`,
@@ -172,7 +193,9 @@ export async function bible<T>(
     // A 401 means the shared key is wrong or missing on one side — not the guest's problem.
     if (res.status === 401 || res.status >= 500) {
       console.error(`[reserve] Bible ${method} ${pathForLog(path)} → ${res.status}`);
-      throw new BibleError(res.status === 401 ? 503 : res.status, UNAVAILABLE_MESSAGE);
+      // A 502/503 the Bible wrote itself (JSON with a sentence for the guest) may be shown as is when asked.
+      const own = opts.serverMessages && (res.status === 502 || res.status === 503) && typeof error === "string" && error.trim() ? error : "";
+      throw new BibleError(res.status === 401 ? 503 : res.status, own || UNAVAILABLE_MESSAGE);
     }
     throw new BibleError(res.status, typeof error === "string" && error ? error : "Something went wrong.", extra);
   }
@@ -197,8 +220,9 @@ export const getCalendar = (partySize?: number | null) =>
 export const getSlots = (date: string, partySize: number, eventId?: number | null) =>
   bible<SpaceSlots[]>("GET", `/slots${q({ date, party_size: partySize, event_id: eventId })}`);
 
-export const lookupGuest = (by: { email: string } | { phone: string }) =>
-  bible<LookupResult>("POST", "/lookup", by);
+/** seatingId (paid events): at_limit then means the guest already holds a booking in that seating. */
+export const lookupGuest = (by: { email: string } | { phone: string }, seatingId?: number | null) =>
+  bible<LookupResult>("POST", "/lookup", { ...by, ...(seatingId ? { seating_id: seatingId } : {}) });
 
 export const reportNotMe = (body: { lookup_token: string; email?: string; phone?: string }) =>
   bible<{ ok: true }>("POST", "/not-me", body);
@@ -209,7 +233,7 @@ export const reportNotMe = (body: { lookup_token: string; email?: string; phone?
  * means the same press of Send (or our own retry) maps to one reservation,
  * while a guest who changes the time and sends again gets a new one.
  */
-export function idempotencyKeyFor(submissionId: string, payload: CreateRequestBody): string {
+export function idempotencyKeyFor(submissionId: string, payload: CreateRequestBody | Record<string, unknown>): string {
   const id = /^[A-Za-z0-9_-]{8,100}$/.test(submissionId) ? submissionId : randomUUID();
   return createHash("sha256").update(`${id}\n${JSON.stringify(payload)}`).digest("base64url");
 }
@@ -271,3 +295,127 @@ export async function getEventStatuses(ids: string[]): Promise<Record<string, Ev
 }
 
 export const getEventBooking = (websiteEventId: string) => bible<EventBooking>("GET", ev(websiteEventId));
+
+// ── Paid events (build 01) ────────────────────────────────────────────────────
+
+export interface PaidChoice {
+  seating_id: number;
+  package_id?: number | null;
+  kind: PaidKind;
+  table_id?: number | null;
+  party_size: number;
+}
+
+/** The exact lines the guest would pay, worked out on the Bible (the website never sends an amount). */
+export const getPaidQuote = (websiteEventId: string, choice: PaidChoice) =>
+  bible<PaidQuote>("POST", `${ev(websiteEventId)}/quote`, choice as unknown as Record<string, unknown>);
+
+export interface CreatePaidBookingBody extends PaidChoice {
+  website_event_id: string;
+  guest?: NewGuest;
+  lookup_token?: string;
+  policy_ack: true;
+}
+
+export interface PaidBookingOut {
+  token: string;
+  status: string;
+  checkout_url?: string | null;
+  hold_expires_at: string | null;
+  total_cents: number | null;
+  test_mode: boolean;
+  replayed?: boolean;
+}
+
+/**
+ * Holds the spot and creates the Stripe Checkout Session (the Bible waits for
+ * Stripe, so this gets a longer timeout). The Bible stores the Idempotency-Key
+ * with the hold before it calls Stripe, so any retry with the same key — after
+ * a timeout, or after a 502 from Stripe — returns the same reservation (200,
+ * replayed: true) and never a second hold.
+ */
+export async function createPaidBooking(body: CreatePaidBookingBody, idempotencyKey: string): Promise<PaidBookingOut> {
+  const send = () =>
+    bible<PaidBookingOut>("POST", "/paid-bookings", body as unknown as Record<string, unknown>, {
+      idempotencyKey,
+      timeoutMs: 25_000,
+      serverMessages: true,
+    });
+  try {
+    return await send();
+  } catch (e) {
+    // Stripe didn't make the session: the Bible kept the hold under this key, so one retry resumes it.
+    if (e instanceof BibleError && e.reached && e.status === 502) {
+      await new Promise((r) => setTimeout(r, PAID_RETRY_DELAY_MS));
+      return send();
+    }
+    throw e;
+  }
+}
+/** Pause before retrying a paid booking after Stripe failed (exported for tests). */
+export let PAID_RETRY_DELAY_MS = 600;
+export function setPaidRetryDelayForTests(ms: number) {
+  PAID_RETRY_DELAY_MS = ms;
+}
+
+/** Why a date (or a range of start times) can't be booked, and whether the regular waitlist is offered. */
+export interface Availability {
+  date: string;
+  available: boolean;
+  reason: UnavailableReason | null;
+  waitlist: boolean;
+}
+export const getAvailability = (date: string, partySize: number, range?: { time_from: string; time_to: string }) =>
+  bible<Availability>("GET", `/availability${q({ date, party_size: partySize, ...(range ?? {}) })}`);
+
+export const getCancelPreview = (token: string) => bible<CancelPreview>("GET", `${t(token)}/cancel-preview`);
+
+export const getPartyPreview = (token: string, partySize: number) =>
+  bible<ReduceOption>("GET", `${t(token)}/party-preview${q({ party_size: partySize })}`);
+
+/** A paid booking can only get smaller; confirmMoveToGa after the "you lose the table" warning. */
+export const reducePaidParty = (token: string, size: number, confirmMoveToGa: boolean) =>
+  bible<{ ok: true; refund_cents: number; moved_to_ga: boolean; view?: GuestReservation }>(
+    "PUT",
+    `${t(token)}/party`,
+    { party_size: size, ...(confirmMoveToGa ? { confirm_move_to_ga: true } : {}) },
+    { timeoutMs: 20_000, serverMessages: true },
+  );
+
+/** Cancel with the paid refund rules (the Bible waits for Stripe's refund). Same route as a regular cancel. */
+export const cancelPaid = (token: string, reason?: string) =>
+  bible<GuestReservation>("POST", `${t(token)}/cancel`, { reason: reason ?? "" }, { timeoutMs: 20_000, serverMessages: true });
+
+// ── Waitlist (build 01, section 7.5) ──────────────────────────────────────────
+
+export type WaitlistJoinBody =
+  | {
+      kind: "event";
+      website_event_id: string;
+      seating_id: number;
+      want: WaitlistWant;
+      party_size: number;
+      guest?: NewGuest;
+      lookup_token?: string;
+    }
+  | {
+      kind: "regular";
+      date: string;
+      time_from: string;
+      time_to: string;
+      party_size: number;
+      guest?: NewGuest;
+      lookup_token?: string;
+    };
+
+export const joinWaitlist = (body: WaitlistJoinBody) =>
+  bible<{ token?: string; status: string; replayed?: boolean; message?: string; test_mode?: boolean }>("POST", "/waitlist", body as unknown as Record<string, unknown>);
+
+const wl = (token: string) => `/waitlist/${encodeURIComponent(token)}`;
+
+export const getWaitlist = (token: string) => bible<WaitlistView>("GET", wl(token));
+export const leaveWaitlist = (token: string) => bible<WaitlistView>("POST", `${wl(token)}/leave`);
+export const declineWaitlistOffer = (token: string) => bible<WaitlistView>("POST", `${wl(token)}/decline`);
+/** Accept a regular-reservation offer: the Bible makes the reservation and returns its token. */
+export const acceptWaitlistOffer = (token: string) =>
+  bible<{ token: string; status: "approved" | "requested" }>("POST", `${wl(token)}/accept`);

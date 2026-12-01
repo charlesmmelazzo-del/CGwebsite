@@ -6,7 +6,8 @@ import { getPageHeader } from "@/lib/pageheaders";
 import { getSiteSettings } from "@/lib/siteconfig";
 import { reserveEnabled } from "@/lib/reserve/enabled";
 import { getReserveContent } from "@/lib/reserve/content";
-import { getConfig, getReservation, BibleError, UNAVAILABLE_MESSAGE } from "@/lib/reserve/bible";
+import { getConfig, getReservation, getEventStatuses, BibleError, UNAVAILABLE_MESSAGE } from "@/lib/reserve/bible";
+import { getEventsData } from "@/lib/eventsdata";
 import { isToken } from "@/lib/reserve/format";
 import type { GuestReservation } from "@/lib/reserve/types";
 import GuestPageClient from "./GuestPageClient";
@@ -22,7 +23,38 @@ export const metadata: Metadata = {
 
 const NOT_FOUND = "We couldn't find that reservation. Check the link in your email, or call us.";
 
-export default async function GuestReservationPage({ params }: { params: { token: string } }) {
+/**
+ * Where "Start again" sends a guest whose paid booking wasn't finished: the
+ * event's booking sheet, from the website event id the Bible sends. Only an
+ * older Bible without it needs the match against the website's upcoming events.
+ * Falls back to the Events page.
+ */
+async function eventHrefFor(r: GuestReservation | null): Promise<string> {
+  if (!r || !r.payment) return "/events";
+  // The Bible names the event's website id on paid bookings (payment.website_event_id, and event on closed ones).
+  const wid = r.payment.website_event_id || r.event?.website_event_id;
+  if (wid) return `/events?event=${encodeURIComponent(wid)}`;
+  // Fallback for an older Bible without those fields.
+  // Only an unfinished (hold ran out) booking offers "Start again"; skip the lookup otherwise.
+  const bibleId = r.closed && r.hold_expired ? r.event_id : null;
+  if (!bibleId) return "/events";
+  try {
+    const { events } = await getEventsData();
+    const statuses = await getEventStatuses(events.filter((e) => !e.seriesId && e.recurrence !== "weekly").map((e) => e.id));
+    const hit = Object.values(statuses).find((st) => st.event_id === bibleId);
+    return hit ? `/events?event=${encodeURIComponent(hit.website_event_id)}` : "/events";
+  } catch {
+    return "/events";
+  }
+}
+
+export default async function GuestReservationPage({
+  params,
+  searchParams,
+}: {
+  params: { token: string };
+  searchParams?: Record<string, string | string[] | undefined>;
+}) {
   // A guest's own link always works, even while new bookings are switched off.
   const [header, content, settings, bookingOpen] = await Promise.all([
     getPageHeader("reserve"),
@@ -54,6 +86,11 @@ export default async function GuestReservationPage({ params }: { params: { token
           .catch(() => ({ min: 0, max: 0 }))
       : { min: 0, max: 0 };
 
+  // Back from Stripe's checkout page. Only tells the page what to say while it checks: never proof of payment.
+  const rawCheckout = searchParams?.checkout;
+  const checkout = rawCheckout === "success" || rawCheckout === "cancelled" ? rawCheckout : null;
+  const eventHref = await eventHrefFor(reservation);
+
   return (
     <PageThemeWrapper
       fixedTheme={themeName}
@@ -72,6 +109,8 @@ export default async function GuestReservationPage({ params }: { params: { token
         partyRange={partyRange}
         bookingOpen={bookingOpen}
         theme={{ bg: theme.bg, text: theme.text, muted: theme.muted }}
+        checkout={checkout}
+        eventHref={eventHref}
       />
     </PageThemeWrapper>
   );

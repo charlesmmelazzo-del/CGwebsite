@@ -1,6 +1,6 @@
 import { NextResponse, type NextRequest } from "next/server";
 import { lookupGuest } from "@/lib/reserve/bible";
-import { guard, fromError, readJson, bad, looksLikeBot, silentOk } from "@/lib/reserve/route";
+import { guard, fromError, readJson, bad, looksLikeBot, silentOk, intParam } from "@/lib/reserve/route";
 import { isEmail, isUsPhone, phoneDigits } from "@/lib/reserve/format";
 
 export const dynamic = "force-dynamic";
@@ -23,8 +23,10 @@ export async function POST(req: NextRequest) {
     if (!isUsPhone(value)) return bad("Enter a 10-digit phone number, or your email.");
     by = { phone: phoneDigits(value) };
   }
+  // Paid events: ask whether this guest already holds a booking in the chosen seating.
+  const seatingId = body.seating_id == null ? null : intParam(body.seating_id, 1, Number.MAX_SAFE_INTEGER);
   try {
-    const out = await lookupGuest(by);
+    const out = await lookupGuest(by, seatingId);
     // Only the masked hints and the short-lived lookup token ever reach the browser.
     if (out.match) {
       return NextResponse.json({ match: true, masked: out.masked, lookup_token: out.lookup_token, at_limit: out.at_limit === true });

@@ -4,7 +4,11 @@
 
 import assert from "node:assert/strict";
 import { NextRequest } from "next/server";
-import { bible, BibleError, classifyFailure, mayRetry, createRequest, getSlots, idempotencyKeyFor } from "../bible";
+import {
+  bible, BibleError, classifyFailure, mayRetry, createRequest, getSlots, idempotencyKeyFor,
+  createPaidBooking, getPaidQuote, lookupGuest, getWaitlist, setPaidRetryDelayForTests, type CreatePaidBookingBody,
+} from "../bible";
+import { money, seatingTimes, timesLabelWords, isWaitlistToken, isToken } from "../format";
 import { fromError } from "../route";
 import { isRateLimited, LIMITS } from "@/lib/rateLimit";
 import type { CreateRequestBody } from "../types";
@@ -139,6 +143,121 @@ const body: CreateRequestBody = {
     for (let i = 0; i < LIMITS.request.max; i++) isRateLimited("request", ip);
     fromError(new BibleError(409, "taken"), { req, bucket: "request" });
     assert.equal(isRateLimited("request", ip), true);
+  });
+
+  console.log("paid events (build 01)");
+  const paid: CreatePaidBookingBody = {
+    website_event_id: "nye-2026", seating_id: 31, package_id: 44, kind: "table", table_id: 7, party_size: 4, policy_ack: true,
+    guest: { first_name: "A", last_name: "B", email: "a@b.co", phone: "6305551234" },
+  };
+  setPaidRetryDelayForTests(1);
+  const ok = { token: "t", status: "pending_payment", checkout_url: "https://checkout.stripe.com/c/pay/cs_test", hold_expires_at: null, total_cents: 57750, test_mode: true };
+  await test("a paid booking that times out is retried once with the SAME key (the Bible keeps the key with the hold)", async () => {
+    const calls = script([timeout(), { status: 200, body: { ...ok, replayed: true } }]);
+    const out = await createPaidBooking(paid, "key-abcdefghijklmnop");
+    assert.equal(calls.length, 2);
+    assert.equal(out.replayed, true);
+    assert.deepEqual(calls.map((c) => (c.init.headers as Record<string, string>)["Idempotency-Key"]), ["key-abcdefghijklmnop", "key-abcdefghijklmnop"]);
+  });
+  await test("a 502 from Stripe is retried once with the same key and resumes the same reservation", async () => {
+    const calls = script([{ status: 502, body: { error: "We couldn't start the payment. Please try again in a minute." } }, { status: 200, body: { ...ok, replayed: true } }]);
+    const out = await createPaidBooking(paid, "key-abcdefghijklmnop");
+    assert.equal(calls.length, 2);
+    assert.equal(out.checkout_url, ok.checkout_url);
+    assert.equal((calls[1].init.headers as Record<string, string>)["Idempotency-Key"], "key-abcdefghijklmnop");
+  });
+  await test("two 502s in a row give the guest the Bible's sentence", async () => {
+    script([{ status: 502, body: { error: "We couldn't start the payment. Please try again in a minute." } }, { status: 502, body: { error: "We couldn't start the payment. Please try again in a minute." } }]);
+    await assert.rejects(createPaidBooking(paid, "key-abcdefghijklmnop"), (e: unknown) => e instanceof BibleError && e.status === 502 && /couldn't start the payment/.test(e.message));
+  });
+  await test("a 409 (e.g. pending hold) is not retried", async () => {
+    const calls = script([{ status: 409, body: { error: "You have a booking for X waiting for payment.", pending_hold: true } }]);
+    await assert.rejects(createPaidBooking(paid, "key-abcdefghijklmnop"), (e: unknown) => e instanceof BibleError && e.status === 409 && e.extra.pending_hold === true);
+    assert.equal(calls.length, 1);
+  });
+  await test("pending_hold (with its checkout_url) and already_booked pass through; a reservation token never does", async () => {
+    const out = await fromError(
+      new BibleError(409, "m", { pending_hold: true, checkout_url: "https://checkout.stripe.com/c/pay/cs_x", hold_expires_at: "2026-12-01T20:31:00.000Z", resume_token: "tok", token: "t2", internal: 1 }),
+    ).json();
+    assert.deepEqual(out, { error: "m", pending_hold: true, checkout_url: "https://checkout.stripe.com/c/pay/cs_x", hold_expires_at: "2026-12-01T20:31:00.000Z" });
+    const b2 = await fromError(new BibleError(409, "m2", { already_booked: true })).json();
+    assert.equal(b2.already_booked, true);
+  });
+  await test("test bookings turned off (403) passes its flag", async () => {
+    const res = fromError(new BibleError(403, "Test bookings are turned off for this event.", { test_bookings_allowed: false }));
+    assert.equal(res.status, 403);
+    assert.deepEqual(await res.json(), { error: "Test bookings are turned off for this event.", test_bookings_allowed: false });
+  });
+  await test("a refused regular waitlist entry passes its reason and waitlist: false", async () => {
+    const out = await fromError(new BibleError(409, "That time is set aside for an event. There is no waitlist for it.", { reason: "event", waitlist: false })).json();
+    assert.deepEqual(out, { error: "That time is set aside for an event. There is no waitlist for it.", waitlist: false, reason: "event" });
+  });
+  await test("a paid booking that never connected IS retried with the same key", async () => {
+    const calls = script([fetchFailed("ECONNREFUSED"), { status: 201, body: { token: "t", status: "pending_payment", checkout_url: "https://checkout.stripe.com/c/pay/cs_test", hold_expires_at: null, total_cents: 57750, test_mode: true } }]);
+    const out = await createPaidBooking(paid, "key-abcdefghijklmnop");
+    assert.equal(calls.length, 2);
+    assert.equal(out.checkout_url, "https://checkout.stripe.com/c/pay/cs_test");
+  });
+  await test("the body carries the choice and no amount", async () => {
+    const calls = script([{ status: 201, body: { token: "t", status: "pending_payment" } }]);
+    await createPaidBooking(paid, "key-abcdefghijklmnop");
+    const sent = JSON.parse(String(calls[0].init.body));
+    assert.equal(sent.seating_id, 31);
+    assert.equal(sent.policy_ack, true);
+    assert.ok(!Object.keys(sent).some((k) => /cents|amount|price|total/i.test(k)));
+  });
+  await test("the Bible's own 503 sentence (no Stripe key) reaches the guest for paid bookings", async () => {
+    script([{ status: 503, body: { error: "Online payment is not set up yet. Please call the bar to book." } }]);
+    await assert.rejects(createPaidBooking(paid, "key-abcdefghijklmnop"), (e: unknown) => e instanceof BibleError && e.status === 503 && /not set up yet/.test(e.message));
+  });
+  await test("other calls still hide a 5xx behind the usual message", async () => {
+    script([{ status: 503, body: { error: "internal detail" } }]);
+    await assert.rejects(getPaidQuote("nye-2026", { seating_id: 31, kind: "ga", party_size: 2 }), (e: unknown) => e instanceof BibleError && !/internal/.test(e.message));
+  });
+  await test("sold-out and waitlist flags pass through to the browser; nothing else does", async () => {
+    const res = fromError(new BibleError(409, "Sorry, general admission for X is sold out.", { sold_out: true, remaining: 0, waitlist: true, secret: "x" }));
+    const out = await res.json();
+    assert.equal(res.status, 409);
+    assert.deepEqual(out, { error: "Sorry, general admission for X is sold out.", sold_out: true, remaining: 0, waitlist: true });
+  });
+  await test("the smaller-party preview passes through with needs_confirmation", async () => {
+    const preview = { party_size: 3, from: 4, blocked: false, move_to_ga: true, needs_confirmation: true, refund_cents: 12650, message: "m" };
+    const out = await fromError(new BibleError(409, "m", { needs_confirmation: true, preview })).json();
+    assert.equal(out.needs_confirmation, true);
+    assert.deepEqual(out.preview, preview);
+  });
+  await test("lookup sends seating_id only when given", async () => {
+    const calls = script([{ status: 200, body: { match: false } }, { status: 200, body: { match: false } }]);
+    await lookupGuest({ email: "a@b.co" });
+    await lookupGuest({ email: "a@b.co" }, 31);
+    assert.equal(JSON.parse(String(calls[0].init.body)).seating_id, undefined);
+    assert.equal(JSON.parse(String(calls[1].init.body)).seating_id, 31);
+  });
+  await test("waitlist tokens are kept out of the log", async () => {
+    logs.length = 0;
+    script([fetchFailed("ECONNREFUSED"), fetchFailed("ECONNREFUSED")]);
+    await assert.rejects(getWaitlist("abcdefghijklmnopqrstuvwxyz012345"));
+    assert.ok(logs.length > 0 && logs.every((l) => !l.includes("abcdefghijklmnopqrstuvwxyz012345") && l.includes("/waitlist/…")));
+  });
+  await test("money formats integer cents and never does arithmetic on prices", () => {
+    assert.equal(money(57225), "$572.25");
+    assert.equal(money(2500), "$25.00");
+    assert.equal(money(2500, { short: true }), "$25");
+    assert.equal(money(12650, { short: true }), "$126.50");
+    assert.equal(money(123456789), "$1,234,567.89");
+    assert.equal(money(0), "$0.00");
+    assert.equal(money(-500), "-$5.00");
+  });
+  await test("a seating past midnight reads '9:00 PM to 12:30 AM'", () => {
+    assert.equal(seatingTimes(1260, 1470), "9:00 PM to 12:30 AM");
+    assert.equal(seatingTimes(1020, 1230), "5:00 PM to 8:30 PM");
+    assert.equal(timesLabelWords("9:00 PM – 12:30 AM"), "9:00 PM to 12:30 AM");
+  });
+  await test("waitlist tokens (32 chars) are accepted; reservation tokens stay 43", () => {
+    assert.equal(isWaitlistToken("abcdefghijklmnopqrstuvwxyz012345"), true);
+    assert.equal(isWaitlistToken("short"), false);
+    assert.equal(isWaitlistToken("../../etc/passwd-aaaaaaaaaaaaaaaa"), false);
+    assert.equal(isToken("abcdefghijklmnopqrstuvwxyz012345"), false);
   });
 
   globalThis.fetch = realFetch;

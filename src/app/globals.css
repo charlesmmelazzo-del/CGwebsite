@@ -199,11 +199,14 @@ p, span, a, li, td, th, label, input, textarea, button {
 body[data-zone="popup"] > header,
 body[data-zone="popup"] > footer,
 body[data-zone="compete"] > header,
-body[data-zone="compete"] > footer {
+body[data-zone="compete"] > footer,
+body[data-zone="passport"] > header,
+body[data-zone="passport"] > footer {
   display: none;
 }
 body[data-zone="popup"] #cg-main,
-body[data-zone="compete"] #cg-main {
+body[data-zone="compete"] #cg-main,
+body[data-zone="passport"] #cg-main {
   padding-top: 0;
   --header-h: 0px;
 }
@@ -449,6 +452,35 @@ body[data-zone="compete"] #cg-main {
 .rv-day:disabled { cursor: not-allowed; }
 .rv-day:disabled:hover { border-color: var(--rv-line); }
 .rv-day[aria-pressed="true"] { background: var(--rv-accent); border-color: var(--rv-accent); color: #fff; border-style: solid; }
+/* Paid events: a seating, package or table as a selectable card (same tokens as .rv-choice). */
+.rv-card {
+  display: block;
+  width: 100%;
+  text-align: left;
+  padding: 14px 16px;
+  border: 1px solid var(--rv-line);
+  border-radius: 2px;
+  background: transparent;
+  color: var(--rv-text);
+  transition: background-color .15s, border-color .15s, box-shadow .15s;
+}
+button.rv-card:hover:not(:disabled), .rv-card[data-selectable="true"]:hover { border-color: var(--rv-text); }
+.rv-card[aria-pressed="true"], .rv-card[data-selected="true"] {
+  border-color: var(--rv-accent);
+  box-shadow: inset 0 0 0 1px var(--rv-accent);
+  background: color-mix(in srgb, var(--rv-accent) 12%, transparent);
+}
+.rv-card[data-soldout="true"] { border-style: dashed; }
+.rv-badge {
+  display: inline-block;
+  padding: 2px 8px;
+  border: 1px solid currentColor;
+  border-radius: 2px;
+  font-size: 10px;
+  letter-spacing: 0.18em;
+  text-transform: uppercase;
+  white-space: nowrap;
+}
 .rv-dialog {
   --rv-accent: #C97D5A;
   --rv-accent-hover: #b86d4a;
@@ -456,3 +488,89 @@ body[data-zone="compete"] #cg-main {
   --rv-soft: color-mix(in srgb, var(--rv-text) 7%, transparent);
   color: var(--rv-text);
 }
+
+/* ─── Passport app frame (file 06) ───────────────────────────────────────────
+   Placeholders while content arrives, sections that open smoothly, focus rings,
+   and the page that slides over a list. Everything moves less (or not at all)
+   with "reduce motion". */
+.pp-skel {
+  background: linear-gradient(90deg, #1d2318 0%, #262e20 45%, #1d2318 90%);
+  background-size: 220% 100%;
+  animation: pp-shimmer 1.4s ease-in-out infinite;
+}
+@keyframes pp-shimmer { 0% { background-position: 100% 0; } 100% { background-position: -120% 0; } }
+.pp-collapse {
+  display: grid;
+  grid-template-rows: 0fr;
+  visibility: hidden;
+  transition: grid-template-rows 0.24s cubic-bezier(0.2, 0.7, 0.2, 1), visibility 0s linear 0.24s;
+}
+.pp-collapse[data-open] {
+  grid-template-rows: 1fr;
+  visibility: visible;
+  transition: grid-template-rows 0.24s cubic-bezier(0.2, 0.7, 0.2, 1), visibility 0s;
+}
+.pp-chev { transition: transform 0.2s ease; }
+.pp-focus:focus-visible { outline: 2px solid #C9A96E; outline-offset: 2px; }
+.pp-press { transition: transform 0.12s ease, background-color 0.15s ease; -webkit-tap-highlight-color: transparent; }
+.pp-press:active { transform: scale(0.92); }
+/* Rows that answer a long-press: no text selection or link preview on the press itself. */
+.pp-row { -webkit-touch-callout: none; -webkit-user-select: none; user-select: none; -webkit-tap-highlight-color: rgba(201, 169, 110, 0.08); }
+.pp-row:active { background: rgba(237, 230, 211, 0.03); }
+.pp-overlay { overscroll-behavior: contain; -webkit-overflow-scrolling: touch; }
+.pp-sheet { animation: pp-sheet-up 0.26s cubic-bezier(0.2, 0.8, 0.2, 1); }
+.pp-backdrop { animation: pp-fade 0.2s ease; }
+.pp-toast { animation: pp-toast-in 0.22s ease; }
+@keyframes pp-sheet-up { from { transform: translateY(100%); } to { transform: none; } }
+@keyframes pp-fade { from { opacity: 0; } to { opacity: 1; } }
+@keyframes pp-toast-in { from { opacity: 0; transform: translate(-50%, 8px); } to { opacity: 1; transform: translate(-50%, 0); } }
+@media (prefers-reduced-motion: reduce) {
+  .pp-skel { animation: none; }
+  .pp-collapse, .pp-collapse[data-open], .pp-chev, .pp-press { transition: none; }
+  .pp-press:active { transform: none; }
+  .pp-sheet, .pp-backdrop, .pp-toast { animation: none; }
+}
+/* The last row of any list clears the tab bar (and the phone's home indicator). */
+.pp-main, .pp-page { padding-bottom: calc(env(safe-area-inset-bottom) + 120px); }
+@media (min-width: 768px) { .pp-main, .pp-page { padding-bottom: 64px; } }
+/* Headings jumped to from the Index's shortcuts land below the fixed top bar. */
+.pp-app [id] { scroll-margin-top: calc(env(safe-area-inset-top) + 72px); }
+
+/* ─── Passport file 14, Part 8: one type scale (src/lib/passport/typescale.ts) ───
+   Two families only (display serif, body sans), sizes in rem so larger system text
+   scales them. Headings never get a synthetic bold. */
+/* File 16: the bottom tab bar's height (without the safe area). The tab bar is drawn at this height and the
+   conversation composer sits exactly this far (plus the safe area) from the bottom. On a wide screen the tabs are at
+   the top, so it is 0. While the on-screen keyboard is open the tab bar is not shown under the composer. */
+.pp-app { --pp-tabbar: 57px; }
+@media (min-width: 768px) { .pp-app { --pp-tabbar: 0px; } }
+html[data-pp-keyboard="open"] .pp-tabbar { display: none; }
+.pp-app {
+  --pp-fs-page: 2.5rem; --pp-fs-section: 1.75rem; --pp-fs-card: 1.25rem;
+  --pp-fs-body: 1rem; --pp-fs-secondary: 0.875rem; --pp-fs-eyebrow: 0.75rem;
+}
+.pp-t-page, .pp-t-section, .pp-t-card { font-family: KorinthSerial, var(--font-korinth-fallback), Georgia, serif; font-synthesis-weight: none; font-synthesis: none; }
+.pp-t-page { font-size: var(--pp-fs-page); font-weight: 500; line-height: 1.08; letter-spacing: 0; }
+.pp-t-section { font-size: var(--pp-fs-section); font-weight: 600; line-height: 1.2; letter-spacing: 0; text-transform: none; }
+.pp-t-card { font-size: var(--pp-fs-card); font-weight: 500; line-height: 1.2; }
+.pp-t-body { font-family: Futura, var(--font-futura-fallback), system-ui, sans-serif; font-size: var(--pp-fs-body); font-weight: 400; line-height: 1.5; }
+.pp-t-secondary { font-family: Futura, var(--font-futura-fallback), system-ui, sans-serif; font-size: var(--pp-fs-secondary); font-weight: 400; line-height: 1.45; }
+.pp-t-eyebrow { font-family: Futura, var(--font-futura-fallback), system-ui, sans-serif; font-size: var(--pp-fs-eyebrow); font-weight: 500; line-height: 1.3; letter-spacing: 0.18em; text-transform: uppercase; }
+.pp-num { font-variant-numeric: tabular-nums; }
+/* File 16, Part 9: a section heading is a header band ("you're in a different section"): the section's icon at heading
+   size, the heading in its accent, and a full-width hairline rule in the same accent under it. Size, colour, the icon
+   and the rule carry the weight (no synthetic bold). More space above the band than below. */
+.pp-band { display: flex; align-items: center; gap: 0.5em; padding-bottom: 0.45rem; border-bottom: 1px solid currentColor; }
+.pp-band-wrap { margin-top: 2.5rem; margin-bottom: 0.75rem; }
+h1.pp-band { padding-bottom: 0.6rem; }
+/* Part 7: a card that belongs to a section: its tint, a coloured left edge; more separation from the page. */
+.pp-card { background: #1D2318; border: 1px solid #36402C; border-radius: 0.875rem; box-shadow: 0 1px 0 rgba(237, 230, 211, 0.04) inset, 0 6px 18px rgba(0, 0, 0, 0.28); }
+.pp-accent-card { border-left-width: 3px; }
+/* Part 5: the next level slides over the last; tiles never shift as photos arrive. */
+.pp-level-in { animation: pp-level-in 0.26s cubic-bezier(0.2, 0.8, 0.2, 1); }
+.pp-level-back { animation: pp-level-back 0.22s ease-out; }
+@keyframes pp-level-in { from { transform: translateX(28%); opacity: 0.3; } to { transform: none; opacity: 1; } }
+@keyframes pp-level-back { from { transform: translateX(-18%); opacity: 0.4; } to { transform: none; opacity: 1; } }
+.pp-tabs { scrollbar-width: none; }
+.pp-tabs::-webkit-scrollbar { display: none; }
+@media (prefers-reduced-motion: reduce) { .pp-level-in, .pp-level-back { animation: none; } }
