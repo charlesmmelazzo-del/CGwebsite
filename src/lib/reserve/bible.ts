@@ -409,7 +409,7 @@ export type WaitlistJoinBody =
     };
 
 export const joinWaitlist = (body: WaitlistJoinBody) =>
-  bible<{ token: string; status: string; replayed?: boolean; test_mode?: boolean }>("POST", "/waitlist", body as unknown as Record<string, unknown>);
+  bible<{ token?: string; status: string; replayed?: boolean; message?: string; test_mode?: boolean }>("POST", "/waitlist", body as unknown as Record<string, unknown>);
 
 const wl = (token: string) => `/waitlist/${encodeURIComponent(token)}`;
 

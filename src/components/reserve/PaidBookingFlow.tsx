@@ -97,7 +97,7 @@ export default function PaidBookingFlow({
   const [paying, setPaying] = useState(false);
   const [payError, setPayError] = useState("");
   const [payWaitlist, setPayWaitlist] = useState(false);
-  /** A hold this guest already has in the seating (409 pending_hold with resume_token): where to finish paying. */
+  /** A hold this guest already has in the seating (409 pending_hold with its Stripe page): where to finish paying. */
   const [resumeHref, setResumeHref] = useState<string | null>(null);
 
   const [waitlist, setWaitlist] = useState<WaitlistTarget | null>(null);
@@ -310,18 +310,63 @@ export default function PaidBookingFlow({
       setPayError(err ? err.message : GENERIC_ERROR);
       if (err?.body.waitlist === true || err?.body.sold_out === true) setPayWaitlist(true);
       // Already holding a spot in this seating: the Bible's sentence, plus a way back to that booking when it gave one.
-      if (err?.body.pending_hold === true && typeof err.body.resume_token === "string" && /^[A-Za-z0-9_-]{20,100}$/.test(err.body.resume_token)) {
-        setResumeHref(`/reserve/r/${encodeURIComponent(err.body.resume_token)}`);
+      // (the server passes checkout_url on only when it is an https link)
+      if (err?.body.pending_hold === true && typeof err.body.checkout_url === "string" && err.body.checkout_url.startsWith("https://")) {
+        setResumeHref(err.body.checkout_url);
       }
       if (err?.body.taken === true || err?.body.sold_out === true || err?.body.remaining !== undefined) {
         setTableId(null);
         reload();
       }
       if (err && /lookup/i.test(err.message)) who.current?.reset();
+      // Test bookings were just turned off for this event: load it again so the page says so.
+      if (err?.body.test_bookings_allowed === false) reload();
     }
   }
 
   const testBanner = booking.test_mode ? <TestModeBanner className="mb-6" /> : null;
+
+  // A test copy of the site (staging) while the event's "Allow test bookings" is off: show the event and its
+  // packages, but nothing to book. Never on the live site (test_mode is false there).
+  if (booking.test_mode && booking.test_bookings_allowed === false) {
+    return (
+      <div className="max-w-2xl mx-auto">
+        {testBanner}
+        <p className="mb-8 p-4 text-[15px]" role="status" style={{ border: "1px solid var(--rv-warn)", background: "var(--rv-soft)" }}>
+          Test bookings are turned off for this event. An admin can turn them on in the CG Bible.
+        </p>
+        <ul className="space-y-3" aria-label="Seatings">
+          {seatings.map((s) => (
+            <li key={s.id} className="rv-card">
+              <h3 className="text-lg leading-snug" style={{ fontFamily: "var(--font-display)" }}>
+                {s.name}
+              </h3>
+              <p className="text-sm mt-1 opacity-85">
+                {dateLong(s.date)} · {seatingTimes(s.start_min, s.end_min)}
+              </p>
+              {s.packages.map((p) => (
+                <div key={p.id} className="mt-3">
+                  <p className="flex flex-wrap justify-between gap-x-4">
+                    <span className="font-medium">{p.name}</span>
+                    <span className="whitespace-nowrap">{money(p.price_cents, { short: true })} per guest</span>
+                  </p>
+                  {p.tagline && <p className="text-[15px] mt-1 italic opacity-90">{p.tagline}</p>}
+                  {p.includes.length > 0 && (
+                    <ul className="text-sm mt-2 space-y-1 list-disc pl-5 opacity-90">
+                      {p.includes.map((line, i) => (
+                        <li key={i}>{line}</li>
+                      ))}
+                    </ul>
+                  )}
+                </div>
+              ))}
+              {s.note && <p className="text-sm mt-2 opacity-80 whitespace-pre-line">{s.note}</p>}
+            </li>
+          ))}
+        </ul>
+      </div>
+    );
+  }
 
   if (!seatings.length) {
     return (

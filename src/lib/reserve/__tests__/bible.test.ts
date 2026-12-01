@@ -175,11 +175,18 @@ const body: CreateRequestBody = {
     await assert.rejects(createPaidBooking(paid, "key-abcdefghijklmnop"), (e: unknown) => e instanceof BibleError && e.status === 409 && e.extra.pending_hold === true);
     assert.equal(calls.length, 1);
   });
-  await test("pending_hold, resume_token and already_booked pass through to the browser", async () => {
-    const out = await fromError(new BibleError(409, "m", { pending_hold: true, resume_token: "tok", hold_expires_at: "2026-12-01T20:31:00.000Z", internal: 1 })).json();
-    assert.deepEqual(out, { error: "m", pending_hold: true, resume_token: "tok", hold_expires_at: "2026-12-01T20:31:00.000Z" });
+  await test("pending_hold (with its checkout_url) and already_booked pass through; a reservation token never does", async () => {
+    const out = await fromError(
+      new BibleError(409, "m", { pending_hold: true, checkout_url: "https://checkout.stripe.com/c/pay/cs_x", hold_expires_at: "2026-12-01T20:31:00.000Z", resume_token: "tok", token: "t2", internal: 1 }),
+    ).json();
+    assert.deepEqual(out, { error: "m", pending_hold: true, checkout_url: "https://checkout.stripe.com/c/pay/cs_x", hold_expires_at: "2026-12-01T20:31:00.000Z" });
     const b2 = await fromError(new BibleError(409, "m2", { already_booked: true })).json();
     assert.equal(b2.already_booked, true);
+  });
+  await test("test bookings turned off (403) passes its flag", async () => {
+    const res = fromError(new BibleError(403, "Test bookings are turned off for this event.", { test_bookings_allowed: false }));
+    assert.equal(res.status, 403);
+    assert.deepEqual(await res.json(), { error: "Test bookings are turned off for this event.", test_bookings_allowed: false });
   });
   await test("a refused regular waitlist entry passes its reason and waitlist: false", async () => {
     const out = await fromError(new BibleError(409, "That time is set aside for an event. There is no waitlist for it.", { reason: "event", waitlist: false })).json();

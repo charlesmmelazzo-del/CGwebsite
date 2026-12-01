@@ -15,7 +15,15 @@ import { api, ApiError, Choice, ErrorNote, GENERIC_ERROR, Loading, Modal } from 
  * every refund sentence comes from the Bible.
  */
 
-const REFUND_STATUS: Record<string, string> = { succeeded: "refunded", pending: "on its way", failed: "did not go through" };
+/**
+ * One refund in plain words. Only a refund Stripe confirmed is "refunded"; a
+ * pending one is being processed, and a failed one is never shown as refunded.
+ */
+function refundWords(r: { amount_cents: number; status: string }): string {
+  if (r.status === "succeeded") return `Refunded ${money(r.amount_cents)}`;
+  if (r.status === "failed") return `Refund of ${money(r.amount_cents)} is being processed; we'll follow up`;
+  return `Refund of ${money(r.amount_cents)} is being processed`;
+}
 
 function whenShort(ts: string): string {
   const iso = /Z|[+-]\d\d:?\d\d$/.test(ts) ? ts : `${ts.replace(" ", "T")}Z`;
@@ -68,7 +76,7 @@ export function PaymentSummary({ payment }: { payment: GuestPayment }) {
                 <td className="text-right pt-2 tabular-nums font-medium">{money(payment.total_paid_cents)}</td>
               </tr>
             )}
-            {payment.refunded_cents > 0 && (
+            {payment.refunded_cents > 0 && payment.refunds.length > 0 && payment.refunds.every((r) => r.status === "succeeded") && (
               <tr>
                 <th scope="row" className="text-left py-1 pr-4 font-normal">
                   Refunded so far
@@ -85,11 +93,9 @@ export function PaymentSummary({ payment }: { payment: GuestPayment }) {
             <p className="mb-1">Refunds</p>
             <ul className="space-y-0.5">
               {payment.refunds.map((r, i) => (
-                <li key={i} className="flex justify-between gap-4">
-                  <span>
-                    {whenShort(r.created_at)} · {REFUND_STATUS[r.status] ?? r.status}
-                  </span>
-                  <span className="tabular-nums">{money(r.amount_cents)}</span>
+                <li key={i}>
+                  {whenShort(r.created_at) ? `${whenShort(r.created_at)} · ` : ""}
+                  {refundWords(r)}
                 </li>
               ))}
             </ul>

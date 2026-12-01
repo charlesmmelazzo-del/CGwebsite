@@ -1,5 +1,5 @@
 import { NextResponse, type NextRequest } from "next/server";
-import { createPaidBooking, idempotencyKeyFor, type CreatePaidBookingBody } from "@/lib/reserve/bible";
+import { BibleError, createPaidBooking, idempotencyKeyFor, type CreatePaidBookingBody } from "@/lib/reserve/bible";
 import { guard, fromError, readJson, bad, looksLikeBot, intParam } from "@/lib/reserve/route";
 import { isEmail, isUsPhone, isWebsiteEventId, phoneDigits } from "@/lib/reserve/format";
 import type { PaidBookingStart } from "@/lib/reserve/types";
@@ -101,6 +101,11 @@ export async function POST(req: NextRequest) {
     }
     return NextResponse.json(result, { headers: { "Referrer-Policy": "no-referrer" } });
   } catch (e) {
+    // An unpaid hold already in this seating may carry its Stripe page (only for a proven returning guest):
+    // pass it on only when it is a usable https link, the same check as a new checkout.
+    if (e instanceof BibleError && e.extra.checkout_url !== undefined && !isCheckoutUrl(e.extra.checkout_url)) {
+      delete e.extra.checkout_url;
+    }
     return fromError(e, { req, bucket: "paid-booking" });
   }
 }

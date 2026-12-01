@@ -187,12 +187,18 @@ export default function WaitlistModal({ open, onClose, target }: { open: boolean
           <p className="text-lg mb-2" style={{ fontFamily: "var(--font-display)" }}>
             {done.replayed ? "You're already on the waitlist." : "You're on the waitlist."}
           </p>
+          {done.replayed && (
+            // A repeat: the Bible re-sends the link by email and never returns it here.
+            <p className="opacity-90 leading-relaxed mb-3">{done.message || "Check your email for the link to your waitlist spot."}</p>
+          )}
           <p className="opacity-90 leading-relaxed">
             {target.kind === "event"
               ? "If a spot opens, we'll email everyone waiting whose request fits, all at once. The first guest to book and pay gets it, so book quickly when you hear from us."
               : "If a time opens that fits, we'll email the next guest in line and hold it for them for a short while. Watch for an email with an \"Accept this reservation\" button."}
           </p>
-          <p className="opacity-90 leading-relaxed mt-3">We&apos;ve emailed you a confirmation with a link to leave the waitlist.</p>
+          {!done.replayed && (
+            <p className="opacity-90 leading-relaxed mt-3">We&apos;ve emailed you a confirmation with a link to leave the waitlist.</p>
+          )}
         </div>
       ) : (
         <div className="space-y-6">

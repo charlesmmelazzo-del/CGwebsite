@@ -312,6 +312,8 @@ export interface PaidSeating {
 export interface PaidEventBooking extends EventStatus {
   paid: true;
   test_mode: boolean;
+  /** The event's "Allow test bookings" switch. Off on a test site: show the event, offer no booking. Absent on an older Bible. */
+  test_bookings_allowed?: boolean;
   /** False: no Stripe key for this mode; don't offer checkout. */
   payments_ready: boolean;
   seatings: PaidSeating[];
@@ -459,9 +461,11 @@ export interface WaitlistView {
 
 export interface WaitlistJoinResult {
   ok: true;
-  status: WaitlistStatus;
-  /** True when the guest was already on this list (one entry per seating or date). */
+  status: WaitlistStatus | "already_on_waitlist";
+  /** True when the guest was already on this list (one entry per seating or date): status "already_on_waitlist". */
   replayed: boolean;
+  /** The Bible's sentence for a repeat ("You are already on the waitlist. Check your email for the link."). */
+  message?: string;
   /** The entry was made from a test copy of the site. */
   test_mode: boolean;
 }

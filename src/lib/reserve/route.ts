@@ -47,8 +47,11 @@ export function badToken(token: string): NextResponse | null {
  */
 const PASS_EXTRA = [
   "sold_out", "remaining", "waitlist", "taken", "needs_confirmation", "preview",
-  // A second booking in the same seating: an unpaid hold (with resume_token when the guest proved who they are) or a paid one.
-  "pending_hold", "resume_token", "hold_expires_at", "already_booked",
+  // A second booking in the same seating: an unpaid hold (with its Stripe checkout_url when the guest proved who they are,
+  // checked by the paid-bookings route before it gets here) or a paid one.
+  "pending_hold", "checkout_url", "hold_expires_at", "already_booked",
+  // A test-site booking while the event's "Allow test bookings" is off (403).
+  "test_bookings_allowed",
   // Regular waitlist refused: why ("available", "closed", …).
   "reason",
 ] as const;

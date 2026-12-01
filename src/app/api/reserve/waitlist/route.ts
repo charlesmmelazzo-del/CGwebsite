@@ -2,7 +2,7 @@ import { NextResponse, type NextRequest } from "next/server";
 import { joinWaitlist, type WaitlistJoinBody } from "@/lib/reserve/bible";
 import { guard, fromError, readJson, bad, looksLikeBot, silentOk, intParam, DATE_RE, TIME_RE } from "@/lib/reserve/route";
 import { isEmail, isUsPhone, isWebsiteEventId, phoneDigits } from "@/lib/reserve/format";
-import type { NewGuest, WaitlistJoinResult, WaitlistStatus } from "@/lib/reserve/types";
+import type { NewGuest, WaitlistJoinResult } from "@/lib/reserve/types";
 
 export const dynamic = "force-dynamic";
 
@@ -68,9 +68,10 @@ export async function POST(req: NextRequest) {
     const out = await joinWaitlist(payload);
     const result: WaitlistJoinResult = {
       ok: true,
-      status: (out.status as WaitlistStatus) || "waiting",
+      status: (out.status as WaitlistJoinResult["status"]) || "waiting",
       replayed: out.replayed === true,
       test_mode: out.test_mode === true,
+      ...(out.replayed && typeof out.message === "string" && out.message ? { message: out.message } : {}),
     };
     return NextResponse.json(result);
   } catch (e) {
