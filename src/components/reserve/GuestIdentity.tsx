@@ -1,6 +1,6 @@
 "use client";
 
-import { forwardRef, useImperativeHandle, useState } from "react";
+import { forwardRef, useImperativeHandle, useState, type ReactNode } from "react";
 import type { MaskedGuest, NewGuest } from "@/lib/reserve/types";
 import { isEmail, isUsPhone } from "@/lib/reserve/format";
 import { api, ApiError, ErrorNote, GENERIC_ERROR } from "./ui";
@@ -19,6 +19,8 @@ export interface GuestIdentityHandle {
   value(): GuestIdentityValue | null;
   /** Back to the email-or-phone question (e.g. the Bible said the lookup expired). */
   reset(): void;
+  /** The booking that put the guest at their limit is gone (e.g. they released their unpaid hold): carry on. */
+  clearLimit(): void;
 }
 
 type Identity =
@@ -42,8 +44,10 @@ const GuestIdentity = forwardRef<
     seatingId?: number | null;
     /** Shown instead of carrying on when the lookup says the guest is at their limit (seatingId set). */
     atLimitMessage?: string;
+    /** Shown under atLimitMessage (e.g. "Finish paying" / "Cancel it and start over" for this browser's own unpaid hold). */
+    atLimitAction?: ReactNode;
   }
->(function GuestIdentity({ idPrefix, company, renderedAt, onReady, seatingId, atLimitMessage }, ref) {
+>(function GuestIdentity({ idPrefix, company, renderedAt, onReady, seatingId, atLimitMessage, atLimitAction }, ref) {
   const [identity, setIdentityState] = useState<Identity>({ kind: "ask" });
   const [lookupValue, setLookupValue] = useState("");
   const [busy, setBusy] = useState(false);
@@ -74,6 +78,9 @@ const GuestIdentity = forwardRef<
     },
     reset() {
       setIdentity({ kind: "ask" });
+    },
+    clearLimit() {
+      if (identity.kind === "match" && identity.atLimit) setIdentity({ ...identity, atLimit: false });
     },
   }));
 
@@ -156,6 +163,7 @@ const GuestIdentity = forwardRef<
             {atLimitMessage}
           </p>
         )}
+        {blocked(identity) && atLimitAction}
         <button type="button" className="rv-link text-sm mt-3 block" onClick={notMe}>
           That&apos;s not me
         </button>

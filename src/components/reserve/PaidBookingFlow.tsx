@@ -14,6 +14,7 @@ import type {
 import { barClock, CONTACT_EMAIL, dateLong, money, seatingTimes, telHref } from "@/lib/reserve/format";
 import GuestIdentity, { newSubmissionId, type GuestIdentityHandle } from "./GuestIdentity";
 import TestModeBanner from "./TestModeBanner";
+import ReleaseHoldButton, { GONE_CODES, PAID_CODES } from "./ReleaseHold";
 import WaitlistModal, { type WaitlistTarget } from "./WaitlistModal";
 import { api, ApiError, Choice, ErrorNote, GENERIC_ERROR, Honeypot, Loading, Modal, SkeletonRow, Stepper } from "./ui";
 
@@ -101,8 +102,17 @@ export default function PaidBookingFlow({
   const [resumeHref, setResumeHref] = useState<string | null>(null);
 
   const [waitlist, setWaitlist] = useState<WaitlistTarget | null>(null);
-  const [pending, setPending] = useState<{ token: string; checkout_url: string | null; holdUntil: string | null } | null>(null);
-  const [releasing, setReleasing] = useState(false);
+  /**
+   * This browser's own unpaid hold for the event (its reservation token was handed back when the booking was
+   * started here). Only with that token can the guest release it; a booking found by email or phone never can.
+   */
+  const [pending, setPending] = useState<{ token: string; checkout_url: string | null; holdUntil: string | null; seatingId: number | null } | null>(null);
+  /** The Pay step was refused because of an unpaid hold in this seating. */
+  const [pendingHoldError, setPendingHoldError] = useState(false);
+  /** After the guest released their hold (or it was already gone): where to say so. */
+  const [released, setReleased] = useState<{ where: "banner" | "details" | "review"; text: string } | null>(null);
+  /** The guest's payment went through after all: link to that booking. */
+  const [paidAfterAll, setPaidAfterAll] = useState<string | null>(null);
 
   const kindRef = useRef<HTMLElement>(null);
   const detailsRef = useRef<HTMLElement>(null);
@@ -118,38 +128,80 @@ export default function PaidBookingFlow({
   }, []);
 
   // ── An unfinished payment from earlier in this browser ──
-  useEffect(() => {
+  /** Look up the hold this browser started (if any) and whether it is still waiting for payment. */
+  async function loadPending(signal?: AbortSignal) {
     const saved = readPending(websiteEventId);
-    if (!saved) return;
+    if (!saved) {
+      setPending(null);
+      return;
+    }
+    try {
+      const v = await api<GuestReservation>(`/api/reserve/r/${encodeURIComponent(saved.token)}`, { signal });
+      if (!v.closed && v.payment?.pending) {
+        setPending({ token: saved.token, checkout_url: v.payment.checkout_url, holdUntil: v.payment.hold_expires_at, seatingId: v.payment.seating?.id ?? null });
+      } else {
+        writePending(websiteEventId, null);
+        setPending(null);
+      }
+    } catch {
+      /* can't check now: keep what we have */
+    }
+  }
+  useEffect(() => {
     const ctrl = new AbortController();
-    api<GuestReservation>(`/api/reserve/r/${encodeURIComponent(saved.token)}`, { signal: ctrl.signal })
-      .then((v) => {
-        if (!v.closed && v.payment?.pending) {
-          setPending({ token: saved.token, checkout_url: v.payment.checkout_url, holdUntil: v.payment.hold_expires_at });
-        } else {
-          writePending(websiteEventId, null);
-        }
-      })
-      .catch(() => {});
+    void loadPending(ctrl.signal);
     return () => ctrl.abort();
+    // eslint-disable-next-line react-hooks/exhaustive-deps
   }, [websiteEventId]);
 
-  async function releasePending() {
-    if (!pending) return;
-    setReleasing(true);
-    try {
-      await api(`/api/reserve/r/${encodeURIComponent(pending.token)}/cancel`, {
-        method: "POST",
-        body: { reason: "Started over before paying", paid: true },
-      });
-    } catch {
-      /* already released or paid: the page below shows what is free now */
-    } finally {
-      writePending(websiteEventId, null);
-      setPending(null);
-      setReleasing(false);
-      reload();
-    }
+  /** The hold is gone (released now, or it had already ended): carry on with the new booking, no page reload. */
+  function holdGone(where: "banner" | "details" | "review", text: string) {
+    writePending(websiteEventId, null);
+    setPending(null);
+    setPendingHoldError(false);
+    setResumeHref(null);
+    setPayError("");
+    setPaidAfterAll(null);
+    who.current?.clearLimit();
+    setReleased({ where, text });
+    reload(); // the spot shows as free again
+  }
+
+  /** "Finish paying" and "Cancel it and start over" for this browser's own unpaid hold. */
+  function heldActions(where: "banner" | "details" | "review") {
+    if (!pending) return null;
+    const finishHref = pending.checkout_url ?? resumeHref ?? `/reserve/r/${encodeURIComponent(pending.token)}`;
+    return (
+      <div className="mt-3 flex flex-col sm:flex-row gap-2">
+        <a className="rv-btn" href={finishHref}>
+          Finish paying
+        </a>
+        <ReleaseHoldButton
+          token={pending.token}
+          where={{ website_event_id: websiteEventId, ...(where !== "banner" && pending.seatingId ? { seating_id: pending.seatingId } : {}) }}
+          label="Cancel it and start over"
+          onDone={() => holdGone(where, "Released. Nothing was charged. You can carry on with your new booking.")}
+          onRefused={(e) => {
+            const code = typeof e.body.code === "string" ? e.body.code : "";
+            if (GONE_CODES.includes(code)) {
+              holdGone(where, "That booking had already ended. Nothing was charged. You can carry on.");
+              return true;
+            }
+            if (PAID_CODES.includes(code)) {
+              // The payment went through after all: that booking stands.
+              const href = `/reserve/r/${encodeURIComponent(pending.token)}`;
+              writePending(websiteEventId, null);
+              setPending(null);
+              setPendingHoldError(false);
+              setPayError(e.message);
+              setPaidAfterAll(href);
+              return true;
+            }
+            return false;
+          }}
+        />
+      </div>
+    );
   }
 
   // ── Choices that depend on the seating ──
@@ -271,6 +323,9 @@ export default function PaidBookingFlow({
     setPayError("");
     setPayWaitlist(false);
     setResumeHref(null);
+    setPendingHoldError(false);
+    setReleased(null);
+    setPaidAfterAll(null);
     if (!quote || !quote.available) return;
     if (!who.current?.value()) return;
     setAgreed(false);
@@ -324,6 +379,11 @@ export default function PaidBookingFlow({
       // (the server passes checkout_url on only when it is an https link)
       if (err?.body.pending_hold === true && typeof err.body.checkout_url === "string" && err.body.checkout_url.startsWith("https://")) {
         setResumeHref(err.body.checkout_url);
+      }
+      // An unpaid hold in this seating: if it is the one this browser started, the guest may release it here.
+      if (err?.body.pending_hold === true) {
+        setPendingHoldError(true);
+        void loadPending();
       }
       if (err?.body.taken === true || err?.body.sold_out === true || err?.body.remaining !== undefined) {
         setTableId(null);
@@ -404,21 +464,13 @@ export default function PaidBookingFlow({
           <p className="font-medium">You started a booking but haven&apos;t paid yet.</p>
           <p className="text-sm mt-1 opacity-90">
             {pending.checkout_url
-              ? `We're holding your spot${pending.holdUntil ? ` until ${barClock(pending.holdUntil)}` : ""}. Go back to finish paying, or let it go to start over.`
-              : "Your hold is running out. Start over to pick again."}
+              ? `Nothing has been charged. We're holding your spot${pending.holdUntil ? ` until ${barClock(pending.holdUntil)}` : ""}. Finish paying, or cancel it to start over.`
+              : "Nothing has been charged. Your hold is running out; cancel it to start over now."}
           </p>
-          <div className="mt-3 flex flex-col sm:flex-row gap-2">
-            {pending.checkout_url && (
-              <a className="rv-btn" href={pending.checkout_url}>
-                Go back to payment
-              </a>
-            )}
-            <button type="button" className="rv-btn rv-btn-ghost" onClick={releasePending} disabled={releasing}>
-              {releasing ? "Starting over…" : "Start over"}
-            </button>
-          </div>
+          {heldActions("banner")}
         </div>
       )}
+      {released?.where === "banner" && <ReleasedNote text={released.text} />}
 
       {!booking.payments_ready && (
         <p className="mb-8 p-4 text-[15px]" role="status" style={{ border: "1px solid var(--rv-warn)", background: "var(--rv-soft)" }}>
@@ -662,8 +714,14 @@ export default function PaidBookingFlow({
             renderedAt={renderedAt.current}
             onReady={setIdentityReady}
             seatingId={seating?.id ?? null}
-            atLimitMessage={`You already have a booking for ${seating?.name ?? "this seating"}. Use the link in your confirmation email to see it, or message us from it. If you started a booking and didn't finish paying, it is released after ${booking.hold_minutes} minutes.`}
+            atLimitMessage={
+              pending && seating && pending.seatingId === seating.id
+                ? `You have an unfinished booking for ${seating.name} from this browser. Nothing has been charged. Finish paying, or cancel it and start over.`
+                : `You already have a booking for ${seating?.name ?? "this seating"}. Use the link in your confirmation email to see it, or message us from it. If you started a booking and didn't finish paying, it is released after ${booking.hold_minutes} minutes.`
+            }
+            atLimitAction={pending && seating && pending.seatingId === seating.id ? heldActions("details") : null}
           />
+          {released?.where === "details" && <ReleasedNote text={released.text} />}
         </section>
       )}
 
@@ -732,11 +790,21 @@ export default function PaidBookingFlow({
           )}
 
           <ErrorNote>{payError}</ErrorNote>
-          {resumeHref && (
-            <a className="rv-btn mt-3" href={resumeHref}>
-              Finish paying for that booking
+          {pendingHoldError && pending && pending.seatingId === seating.id ? (
+            heldActions("review")
+          ) : (
+            resumeHref && (
+              <a className="rv-btn mt-3" href={resumeHref}>
+                Finish paying for that booking
+              </a>
+            )
+          )}
+          {paidAfterAll && (
+            <a className="rv-btn mt-3" href={paidAfterAll}>
+              See your booking
             </a>
           )}
+          {released?.where === "review" && <ReleasedNote text={released.text} />}
           {payWaitlist && (
             <button type="button" className="rv-btn rv-btn-ghost mt-3" onClick={() => openWaitlist(seating, kind ?? undefined)}>
               Join the waitlist
@@ -808,6 +876,14 @@ export default function PaidBookingFlow({
 
       <WaitlistModal open={!!waitlist} target={waitlist} onClose={() => setWaitlist(null)} />
     </div>
+  );
+}
+
+function ReleasedNote({ text }: { text: string }) {
+  return (
+    <p className="mt-3 mb-6 p-3 text-sm" role="status" style={{ border: "1px solid var(--rv-ok)", background: "var(--rv-soft)" }}>
+      {text}
+    </p>
   );
 }
 

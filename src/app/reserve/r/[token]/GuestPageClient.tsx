@@ -223,7 +223,7 @@ function OpenView({
     <div className="rv-step">
       {payment?.test_mode && <TestModeBanner className="mb-4" />}
       {pendingPay ? (
-        <PendingPayment view={view} base={base} checkout={checkout} refresh={refresh} setView={setView} eventHref={eventHref} />
+        <PendingPayment view={view} token={token} checkout={checkout} refresh={refresh} setView={setView} eventHref={eventHref} />
       ) : payment ? (
         <PaidStatusBanner view={view} />
       ) : (

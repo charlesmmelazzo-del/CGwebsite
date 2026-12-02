@@ -10,6 +10,7 @@ import type {
   CreateRequestBody,
   GuestReservation,
   PartyChangeResult,
+  ReleaseHoldResult,
   SpaceSummary,
   EventStatus,
   EventBooking,
@@ -330,9 +331,10 @@ export interface PaidBookingOut {
 /**
  * Holds the spot and creates the Stripe Checkout Session (the Bible waits for
  * Stripe, so this gets a longer timeout). The Bible stores the Idempotency-Key
- * with the hold before it calls Stripe, so any retry with the same key — after
- * a timeout, or after a 502 from Stripe — returns the same reservation (200,
- * replayed: true) and never a second hold.
+ * with the hold before it calls Stripe, so a retry with the same key after a
+ * timeout returns the same reservation (200, replayed: true) and never a second
+ * hold. After a 502 from Stripe the Bible has already given the spot back and
+ * let the key go, so the retry is a fresh booking (201) — never a stuck hold.
  */
 export async function createPaidBooking(body: CreatePaidBookingBody, idempotencyKey: string): Promise<PaidBookingOut> {
   const send = () =>
@@ -344,7 +346,7 @@ export async function createPaidBooking(body: CreatePaidBookingBody, idempotency
   try {
     return await send();
   } catch (e) {
-    // Stripe didn't make the session: the Bible kept the hold under this key, so one retry resumes it.
+    // Stripe didn't make the session: the Bible released that hold and forgot the key, so one retry books afresh.
     if (e instanceof BibleError && e.reached && e.status === 502) {
       await new Promise((r) => setTimeout(r, PAID_RETRY_DELAY_MS));
       return send();
@@ -385,6 +387,14 @@ export const reducePaidParty = (token: string, size: number, confirmMoveToGa: bo
 /** Cancel with the paid refund rules (the Bible waits for Stripe's refund). Same route as a regular cancel. */
 export const cancelPaid = (token: string, reason?: string) =>
   bible<GuestReservation>("POST", `${t(token)}/cancel`, { reason: reason ?? "" }, { timeoutMs: 20_000, serverMessages: true });
+
+/**
+ * Let the guest's own UNPAID hold go now (paid bookings are refused by the Bible). The reservation token is
+ * the credential. `where` (optional): the booking must be for this event / seating. Waits for Stripe to close
+ * the payment page first, so it gets the longer timeout.
+ */
+export const releaseHold = (token: string, where: { website_event_id?: string; seating_id?: number } = {}) =>
+  bible<ReleaseHoldResult>("POST", `${t(token)}/release-hold`, where, { timeoutMs: 20_000, serverMessages: true });
 
 // ── Waitlist (build 01, section 7.5) ──────────────────────────────────────────
 

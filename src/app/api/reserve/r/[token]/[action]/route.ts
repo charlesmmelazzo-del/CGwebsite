@@ -1,11 +1,12 @@
 import { NextResponse, type NextRequest } from "next/server";
 import * as B from "@/lib/reserve/bible";
 import { guard, fromError, badToken, readJson, bad, intParam, notFound, DATE_RE, TIME_RE } from "@/lib/reserve/route";
+import { isWebsiteEventId } from "@/lib/reserve/format";
 import type { BucketName } from "@/lib/rateLimit";
 
 export const dynamic = "force-dynamic";
 
-const ACTIONS = ["confirm", "cancel", "late", "message", "notes", "party", "change", "withdraw-change"] as const;
+const ACTIONS = ["confirm", "cancel", "release-hold", "late", "message", "notes", "party", "change", "withdraw-change"] as const;
 type Action = (typeof ACTIONS)[number];
 
 const s = (v: unknown, max: number) => (typeof v === "string" ? v.trim().slice(0, max) : "");
@@ -30,6 +31,17 @@ export async function POST(req: NextRequest, { params }: { params: { token: stri
         return NextResponse.json(
           body.paid === true ? await B.cancelPaid(token, s(body.reason, 500)) : await B.cancel(token, s(body.reason, 500)),
         );
+      case "release-hold": {
+        // The guest lets their own UNPAID hold go (the Bible refuses a paid booking). The token is the credential.
+        // From the booking flow, the event and seating it should be for, so a stale token can't release another booking.
+        const website_event_id = s(body.website_event_id, 100);
+        const seating_id = body.seating_id == null ? null : intParam(body.seating_id, 1, Number.MAX_SAFE_INTEGER);
+        if (website_event_id && !isWebsiteEventId(website_event_id)) return bad("Pick an event.");
+        if (body.seating_id != null && seating_id === null) return bad("Pick a seating.");
+        return NextResponse.json(
+          await B.releaseHold(token, { ...(website_event_id ? { website_event_id } : {}), ...(seating_id ? { seating_id } : {}) }),
+        );
+      }
       case "late": {
         const minutes = intParam(body.minutes, 5, 60);
         if (minutes === null) return bad("Pick how late you'll be.");

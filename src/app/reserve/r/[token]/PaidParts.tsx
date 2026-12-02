@@ -6,6 +6,7 @@ import { Check, Clock } from "lucide-react";
 import type { CancelPreview, ClosedReservation, GuestPayment, GuestReservation, OpenReservation, ReduceOption } from "@/lib/reserve/types";
 import { barClock, CONTACT_EMAIL, money, timesLabelWords } from "@/lib/reserve/format";
 import TestModeBanner from "@/components/reserve/TestModeBanner";
+import ReleaseHoldButton, { GONE_CODES, PAID_CODES } from "@/components/reserve/ReleaseHold";
 import { api, ApiError, Choice, ErrorNote, GENERIC_ERROR, Loading, Modal } from "@/components/reserve/ui";
 
 /**
@@ -137,19 +138,19 @@ const CONFIRM_POLL_FOR_MS = 20_000;
 /**
  * A booking whose payment hasn't been confirmed by Stripe yet. Back from a
  * successful checkout: "Confirming your payment" and a short poll (the return
- * link is never taken as proof of payment). Otherwise: go back to pay, or let
- * the spot go.
+ * link is never taken as proof of payment). Otherwise: go back to pay, or
+ * release the spot (unpaid holds only; the Bible refuses anything paid).
  */
 export function PendingPayment({
   view,
-  base,
+  token,
   checkout,
   refresh,
   setView,
   eventHref,
 }: {
   view: OpenReservation;
-  base: string;
+  token: string;
   checkout: "success" | "cancelled" | null;
   refresh: () => Promise<void>;
   setView: (v: GuestReservation) => void;
@@ -157,7 +158,6 @@ export function PendingPayment({
 }) {
   const payment = view.payment!;
   const [waiting, setWaiting] = useState(checkout === "success");
-  const [releasing, setReleasing] = useState(false);
   const [error, setError] = useState("");
 
   useEffect(() => {
@@ -174,17 +174,27 @@ export function PendingPayment({
     return () => clearInterval(timer);
   }, [waiting, refresh]);
 
-  async function letGo() {
-    setReleasing(true);
-    setError("");
-    try {
-      setView(await api<GuestReservation>(`${base}/cancel`, { method: "POST", body: { reason: "Did not finish paying", paid: true } }));
-    } catch (e) {
-      setError(e instanceof ApiError ? e.message : GENERIC_ERROR);
-    } finally {
-      setReleasing(false);
-    }
-  }
+  const release = (
+    <ReleaseHoldButton
+      token={token}
+      label="Cancel this booking"
+      onDone={(out) => {
+        setError("");
+        if (out.view) setView(out.view);
+        else void refresh();
+      }}
+      onRefused={(e) => {
+        const code = typeof e.body.code === "string" ? e.body.code : "";
+        // Paid after all, or already let go: show the booking as it is now, with the Bible's sentence.
+        if (PAID_CODES.includes(code) || GONE_CODES.includes(code)) {
+          setError(e.message);
+          void refresh();
+          return true;
+        }
+        return false;
+      }}
+    />
+  );
 
   if (checkout === "success") {
     return (
@@ -229,19 +239,20 @@ export function PendingPayment({
           </p>
           <div className="mt-3 flex flex-col sm:flex-row gap-2">
             <a className="rv-btn" href={payment.checkout_url}>
-              Go back to payment
+              Finish paying
             </a>
-            <button type="button" className="rv-btn rv-btn-ghost" onClick={letGo} disabled={releasing}>
-              {releasing ? "Letting it go…" : "Cancel this booking"}
-            </button>
+            {release}
           </div>
         </>
       ) : (
         <>
           <p className="text-sm mt-1 opacity-90">Your hold has run out, so the spot is going back on sale. Nothing has been charged.</p>
-          <Link className="rv-btn mt-3" href={eventHref}>
-            Start again
-          </Link>
+          <div className="mt-3 flex flex-col sm:flex-row gap-2">
+            <Link className="rv-btn" href={eventHref}>
+              Start again
+            </Link>
+            {release}
+          </div>
         </>
       )}
       <ErrorNote>{error}</ErrorNote>
@@ -254,6 +265,18 @@ export function PendingPayment({
 export function ClosedPaid({ view, eventHref }: { view: ClosedReservation; eventHref: string }) {
   const payment = view.payment!;
   const name = view.first_name ? `, ${view.first_name}` : "";
+  if (view.hold_expired && view.released_by_guest) {
+    return (
+      <div className="py-16 rv-step text-center" role="status">
+        {payment.test_mode && <TestModeBanner className="mb-6 text-left" />}
+        <h1 className="rv-h2 text-3xl mb-4">Released. Nothing was charged.</h1>
+        <p className="opacity-90 mb-8 max-w-md mx-auto">Your spot is back on sale. If you&apos;d still like to come, you can book again.</p>
+        <Link href={eventHref} className="rv-btn">
+          Back to tickets
+        </Link>
+      </div>
+    );
+  }
   if (view.hold_expired) {
     return (
       <div className="py-16 rv-step text-center">

@@ -6,7 +6,7 @@ import assert from "node:assert/strict";
 import { NextRequest } from "next/server";
 import {
   bible, BibleError, classifyFailure, mayRetry, createRequest, getSlots, idempotencyKeyFor,
-  createPaidBooking, getPaidQuote, lookupGuest, getWaitlist, setPaidRetryDelayForTests, type CreatePaidBookingBody,
+  createPaidBooking, getPaidQuote, lookupGuest, getWaitlist, setPaidRetryDelayForTests, releaseHold, type CreatePaidBookingBody,
 } from "../bible";
 import { money, seatingTimes, timesLabelWords, isWaitlistToken, isToken } from "../format";
 import { fromError } from "../route";
@@ -225,6 +225,26 @@ const body: CreateRequestBody = {
     const out = await fromError(new BibleError(409, "m", { needs_confirmation: true, preview })).json();
     assert.equal(out.needs_confirmation, true);
     assert.deepEqual(out.preview, preview);
+  });
+  await test("releasing an unpaid hold: POST /r/<token>/release-hold with the event and seating, never retried after it was sent", async () => {
+    const tok = "a".repeat(43);
+    let calls = script([{ status: 200, body: { ok: true, released: true, already_released: false, code: "released", message: "Released. Nothing was charged." } }]);
+    const out = await releaseHold(tok, { website_event_id: "NYE", seating_id: 31 });
+    assert.equal(out.released, true);
+    assert.equal(calls.length, 1);
+    assert.equal(calls[0].init.method, "POST");
+    assert.ok(calls[0].url.endsWith(`/api/reservations-public/r/${tok}/release-hold`));
+    const sent = JSON.parse(String(calls[0].init.body));
+    assert.equal(sent.website_event_id, "NYE");
+    assert.equal(sent.seating_id, 31);
+    calls = script([timeout()]);
+    await assert.rejects(releaseHold(tok), (e: unknown) => e instanceof BibleError && e.status === 503);
+    assert.equal(calls.length, 1);
+  });
+  await test("a refused release passes its code (and nothing else) to the browser", async () => {
+    const out = await fromError(new BibleError(409, "This booking is paid…", { code: "paid", secret: "x" })).json();
+    assert.equal(out.code, "paid");
+    assert.equal(out.secret, undefined);
   });
   await test("lookup sends seating_id only when given", async () => {
     const calls = script([{ status: 200, body: { match: false } }, { status: 200, body: { match: false } }]);

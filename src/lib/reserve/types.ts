@@ -136,6 +136,8 @@ export interface ClosedReservation {
   date?: string;
   /** Paid events: true when the guest never finished paying and the hold ran out. */
   hold_expired?: boolean;
+  /** Paid events: true when the guest let their unpaid hold go themselves ("Released. Nothing was charged."). */
+  released_by_guest?: boolean;
   /** Paid events: the event, with its website id for "Start again". */
   event?: { id: number; title: string; website_event_id: string | null } | null;
 }
@@ -175,6 +177,20 @@ export interface PartyChangeResult {
   view?: GuestReservation;
 }
 
+/**
+ * POST /api/reserve/r/:token/release-hold: the guest let their own unpaid hold go.
+ * A refusal is an error with `code`: "paid" | "refunded" | "hold_expired" | "cancelled" |
+ * "wrong_event" | "checkout_starting" | "payment_completed" | "not_paid_booking".
+ */
+export interface ReleaseHoldResult {
+  ok: true;
+  released: true;
+  already_released: boolean;
+  code: "released" | "already_released";
+  message: string;
+  view?: GuestReservation;
+}
+
 /** Error body from a failed call: the Bible's message plus any extras (e.g. party options). */
 export interface ReserveErrorBody {
   error: string;
@@ -187,6 +203,8 @@ export interface ReserveErrorBody {
   /** Paid party change: the table would be lost, ask the guest first. */
   needs_confirmation?: boolean;
   preview?: ReduceOption;
+  /** Releasing an unpaid hold: why it was refused (see ReleaseHoldResult). */
+  code?: string;
 }
 
 /** Content the admin edits for the Reserve page (stored on this site, not the Bible). */

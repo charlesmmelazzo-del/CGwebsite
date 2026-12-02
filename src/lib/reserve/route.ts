@@ -54,6 +54,8 @@ const PASS_EXTRA = [
   "test_bookings_allowed",
   // Regular waitlist refused: why ("available", "closed", …).
   "reason",
+  // Releasing an unpaid hold refused: why ("paid", "hold_expired", "payment_completed", …).
+  "code",
 ] as const;
 
 /**
