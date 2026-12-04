@@ -261,7 +261,7 @@ export default function GivingTreeTemplate({ cocktails, recordInteraction, isSan
         )}
 
         {screen === "recipes" && (
-          <Recipes cocktails={cocktails} onBack={back} onDownload={(c) => void recordInteraction("recipe_download", { name: c.name }, c.id)} />
+          <Recipes cocktails={cocktails} onBack={back} onView={(name) => void recordInteraction("recipe_view", { name })} />
         )}
 
         {screen === "partners" && (
