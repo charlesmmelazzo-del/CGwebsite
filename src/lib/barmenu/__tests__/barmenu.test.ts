@@ -181,4 +181,9 @@ test("a cocktail left off stays off", () => {
   assert.ok(!items.some((i) => i.title === "Holiday Doc"));
 });
 
+test("pick: exactly these cocktails, in this order", () => {
+  const items = bibleItems({ ...bt, live: { ...bt.live, pick: [103, 101] } }, chapters);
+  assert.deepEqual(items.map((i) => i.title), ["Après Arteaga", "Pear Thee Well"]);
+});
+
 console.log(`\n${checks} checks passed`);
