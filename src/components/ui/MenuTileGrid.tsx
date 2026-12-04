@@ -100,7 +100,7 @@ function MenuTile({
               alt={item.alt ?? item.title}
               fill
               className="object-cover"
-              sizes="33vw"
+              sizes="(max-width: 768px) 50vw, 33vw"
             />
             {/* Hover gradient — desktop only, stronger so text is readable */}
             <div className="absolute inset-0 bg-gradient-to-t from-black/70 via-black/20 to-transparent opacity-0 md:group-hover:opacity-100 transition-opacity duration-200 pointer-events-none" />
@@ -133,6 +133,15 @@ function MenuTile({
             >
               {item.title}
             </span>
+          </div>
+        )}
+        {/* Phones: name and tag line on the photo (no hover on a touch screen) */}
+        {imgSrc && (
+          <div className="md:hidden absolute inset-x-0 bottom-0 p-2.5 pt-8 text-left pointer-events-none" style={{ background: "linear-gradient(to top, rgba(0,0,0,0.75), rgba(0,0,0,0.35) 60%, transparent)" }}>
+            <h3 className="text-[13px] leading-tight tracking-wide line-clamp-2" style={{ fontFamily: "var(--font-display)", color: "#fff" }}>{item.title}</h3>
+            {(item.tagLine || item.description) && (
+              <p className="text-[10.5px] leading-snug mt-0.5 italic line-clamp-2" style={{ color: "rgba(255,255,255,0.82)" }}>{item.tagLine || item.description}</p>
+            )}
           </div>
         )}
         {/* Heart icon — desktop hover only */}
@@ -218,7 +227,7 @@ export default function MenuTileGrid({ items, tabs, textColor, mutedColor, bgCol
                   <MenuDocView tab={tab} textColor={textColor} mutedColor={mutedColor} bgColor={bgColor} layout="spread" />
                 </div>
               ) : (
-                <div className="grid grid-cols-3 gap-[3px] mb-8">
+                <div className="grid grid-cols-2 md:grid-cols-3 gap-[3px] mb-8">
                   {tabItems.map((item) => (
                     <MenuTile
                       key={item.id}
