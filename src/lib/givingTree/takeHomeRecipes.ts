@@ -34,6 +34,8 @@ export interface TakeHomeCocktail {
 const HALF_QUART = "About ½ quart (16 oz)";
 const SOUS_VIDE_AT_HOME =
   "No sous vide? Seal everything in a zip-top bag or jar and hold it in a pot of water kept at 165°F, checking with a thermometer.";
+const SOUS_VIDE_AT_HOME_ALCOHOL =
+  "No sous vide? Seal everything tightly in a zip-top bag or jar and hold it in a pot of water on the lowest heat you can, no hotter than 165°F, checking with a thermometer. Be very careful: warm alcohol gives off flammable vapor, so keep it sealed, keep it away from open flame and never let it boil.";
 
 export const STORAGE: Record<PrepKind, string> = {
   syrup: "Keep it in a sealed jar in your fridge. It stays good for up to a month.",
@@ -52,7 +54,7 @@ export const PREPS: Record<string, Prep> = {
       "Combine the tequila and chopped plums in a sous vide bag.",
       "Sous vide at 165°F for 3 hours.",
       "Strain out the plums and let it cool before bottling.",
-      SOUS_VIDE_AT_HOME,
+      SOUS_VIDE_AT_HOME_ALCOHOL,
     ],
   },
   "morita-honey-syrup": {
@@ -73,7 +75,7 @@ export const PREPS: Record<string, Prep> = {
       "Use pre-roasted, shelled chestnuts, or roast your own at 350°F until they pop, then shell them.",
       "Combine the chestnuts, Licor 43 and tequila in a sous vide bag.",
       "Sous vide at 165°F for at least 2 hours, then strain and let it cool.",
-      SOUS_VIDE_AT_HOME,
+      SOUS_VIDE_AT_HOME_ALCOHOL,
     ],
   },
   "charred-cinnamon-caramel": {
@@ -129,7 +131,7 @@ export const PREPS: Record<string, Prep> = {
       "1 star anise pod",
       "4 green cardamom pods",
     ],
-    steps: ["Combine everything in a sous vide bag.", "Sous vide at 165°F for 1 hour.", "Strain and let it cool.", SOUS_VIDE_AT_HOME],
+    steps: ["Combine everything in a sous vide bag.", "Sous vide at 165°F for 1 hour.", "Strain and let it cool.", SOUS_VIDE_AT_HOME_ALCOHOL],
   },
 };
 
@@ -179,8 +181,8 @@ export const TAKE_HOME_COCKTAILS: TakeHomeCocktail[] = [
       { amount: "¾ oz", item: "fresh lemon juice" },
       { amount: "¾ oz", item: "Rosemary Simple Syrup", prep: "rosemary-simple" },
     ],
-    steps: ["Shake everything hard with ice.", "Strain into a chilled glass."],
-    glass: "",
+    steps: ["Shake everything hard with ice.", "Strain into an old fashioned glass."],
+    glass: "Old fashioned glass",
   },
   {
     id: "gluh-york",
