@@ -207,6 +207,9 @@ export interface BarTabConfig {
   onePage?: boolean;
   /** Internal: a source section brings only itself, not its subgroups. */
   exact?: boolean;
+  /** Show several top-level Toast groups as one section with a tab each (until Toast's own grouping arrives).
+   *  Groups no longer on Toast are skipped, so it retires itself. */
+  groupAs?: { label: string; ids: string[] }[];
   /** A sneak peek (coming-soon menu) shows as a tab inside this category row. */
   parentId?: string;
   /** Once a sneak peek launches, the category's groups whose name contains this disappear ("Fall Seasonal"). */

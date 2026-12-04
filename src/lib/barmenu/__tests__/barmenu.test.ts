@@ -237,4 +237,11 @@ test("sneak peek: SOON before launch; on launch day it takes the Fall Seasonal M
   assert.equal(after.sections[1].comingSoon, undefined);
 });
 
+test("groupAs: old top-level groups shown as one section with a tab each; missing ones skipped", () => {
+  const rows2: MenuTab[] = [{ id: "cat", label: "Cocktails", order: 0, active: true, kind: "toast", live: { sources: ["m_aaaaaaaaaaaa"], groupAs: [{ label: "Fall Seasonal Menu", ids: ["s_0000000000a1", "s_0000000000a5", "s_0000000000zz"] }], labels: { s_0000000000a5: "Greatest" } } }];
+  const c = buildTree(rows2, treeFeed, chapters, () => undefined, FRI).categories[0];
+  assert.equal(c.sections[0].label, "Fall Seasonal Menu");
+  assert.deepEqual(c.sections[0].tabs.map((t) => t.label), ["Home For The Holidays", "Greatest"]);
+});
+
 console.log(`\n${checks} checks passed`);

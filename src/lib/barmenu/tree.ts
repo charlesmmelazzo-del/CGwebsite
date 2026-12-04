@@ -61,7 +61,24 @@ export function buildTree(rows: MenuTab[], feed: BarFeed | null, chapters: Bible
         if (bar.itemCount) sections.push({ id: `${row.id}-${m.id}`, label: row.label || m.name, tabs: [{ id: `${row.id}-${m.id}-all`, label: row.label || m.name, order: 0, active: true, kind: "toast", bar }] });
         continue;
       }
-      for (const g of m.sections.filter((s) => !s.parent && !s.hidden && !hiddenS.has(s.id))) {
+      const tops = m.sections.filter((s) => !s.parent && !s.hidden && !hiddenS.has(s.id));
+      const groupedIds = new Set((cfg.groupAs ?? []).flatMap((x) => x.ids));
+      const doneGroups = new Set<string>();
+      for (const g of tops) {
+        if (groupedIds.has(g.id)) {
+          const ga = (cfg.groupAs ?? []).find((x) => x.ids.includes(g.id))!;
+          if (doneGroups.has(ga.label)) continue;
+          doneGroups.add(ga.label);
+          const tabs: MenuTab[] = [];
+          for (const id of ga.ids) {
+            const member = tops.find((t) => t.id === id);
+            if (!member) continue;
+            const t = tabFor(member, cfg.labels?.[member.id] || tidy(member.name), m.prices_withheld);
+            if (t) tabs.push(t);
+          }
+          if (tabs.length) sections.push({ id: `${row.id}-ga-${ga.label}`, label: ga.label, tabs });
+          continue;
+        }
         const label = cfg.labels?.[g.id] || tidy(g.name);
         const subs = m.sections.filter((s) => s.parent === g.id && !s.hidden && !hiddenS.has(s.id));
         const tabs: MenuTab[] = [];
