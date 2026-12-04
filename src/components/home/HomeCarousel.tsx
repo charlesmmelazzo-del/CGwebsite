@@ -6,7 +6,7 @@ import Autoplay from "embla-carousel-autoplay";
 import { WheelGesturesPlugin } from "embla-carousel-wheel-gestures";
 import type { CarouselItem, CarouselInstagramItem, CarouselTextItem, CarouselImageItem, CarouselFormItem } from "@/types";
 import Image from "next/image";
-import { X } from "lucide-react";
+import { X, ChevronLeft, ChevronRight } from "lucide-react";
 
 interface Props {
   items: CarouselItem[];
@@ -21,19 +21,35 @@ export default function HomeCarousel({ items, autoAdvance = true, autoAdvanceInt
   ];
 
   const [emblaRef, emblaApi] = useEmblaCarousel({ loop: items.length >= 3 }, plugins);
-  const [selectedIndex, setSelectedIndex] = useState(0);
+  const [canPrev, setCanPrev] = useState(false);
+  const [canNext, setCanNext] = useState(false);
   const [expandedImage, setExpandedImage] = useState<string | null>(null);
 
   const onSelect = useCallback(() => {
     if (!emblaApi) return;
-    setSelectedIndex(emblaApi.selectedScrollSnap());
+    setCanPrev(emblaApi.canScrollPrev());
+    setCanNext(emblaApi.canScrollNext());
   }, [emblaApi]);
 
   useEffect(() => {
     if (!emblaApi) return;
+    onSelect();
     emblaApi.on("select", onSelect);
-    return () => { emblaApi.off("select", onSelect); };
+    emblaApi.on("reInit", onSelect);
+    return () => {
+      emblaApi.off("select", onSelect);
+      emblaApi.off("reInit", onSelect);
+    };
   }, [emblaApi, onSelect]);
+
+  // An arrow tap restarts the auto-advance timer, so the slide a guest just
+  // chose doesn't flip away a second later.
+  const go = useCallback((dir: "prev" | "next") => {
+    if (!emblaApi) return;
+    if (dir === "prev") emblaApi.scrollPrev();
+    else emblaApi.scrollNext();
+    emblaApi.plugins().autoplay?.reset();
+  }, [emblaApi]);
 
   if (!items.length) return null;
 
@@ -43,27 +59,19 @@ export default function HomeCarousel({ items, autoAdvance = true, autoAdvanceInt
       <div className="embla home-carousel-viewport" ref={emblaRef}>
         <div className="embla__container">
           {items.map((item) => (
-            <div key={item.id} className="embla__slide px-4">
+            <div key={item.id} className="embla__slide px-10 md:px-4">
               <SlideContent item={item} onExpand={setExpandedImage} />
             </div>
           ))}
         </div>
       </div>
 
-      {/* Scrollbar */}
+      {/* Arrows */}
       {items.length > 1 && (
-        <div className="px-6 mt-5">
-          <input
-            type="range"
-            min={0}
-            max={items.length - 1}
-            value={selectedIndex}
-            onChange={(e) => emblaApi?.scrollTo(Number(e.target.value))}
-            className="w-full cursor-pointer"
-            style={{ accentColor: "#C97D5A" }}
-            aria-label="Navigate carousel"
-          />
-        </div>
+        <>
+          <CarouselArrow side="left" disabled={!canPrev} onClick={() => go("prev")} />
+          <CarouselArrow side="right" disabled={!canNext} onClick={() => go("next")} />
+        </>
       )}
 
       {/* Expanded image overlay */}
@@ -90,6 +98,32 @@ export default function HomeCarousel({ items, autoAdvance = true, autoAdvanceInt
         </div>
       )}
     </div>
+  );
+}
+
+// ─── Side arrow ───────────────────────────────────────────────────────────────
+function CarouselArrow({
+  side,
+  disabled,
+  onClick,
+}: {
+  side: "left" | "right";
+  disabled: boolean;
+  onClick: () => void;
+}) {
+  const Icon = side === "left" ? ChevronLeft : ChevronRight;
+  return (
+    <button
+      type="button"
+      onClick={onClick}
+      disabled={disabled}
+      aria-label={side === "left" ? "Previous" : "Next"}
+      className={`carousel-arrow absolute top-1/2 -translate-y-1/2 z-10 ${
+        side === "left" ? "left-0 md:-left-14" : "right-0 md:-right-14"
+      }`}
+    >
+      <Icon size={22} strokeWidth={1.25} />
+    </button>
   );
 }
 
