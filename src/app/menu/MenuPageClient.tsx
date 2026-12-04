@@ -4,8 +4,6 @@ import { useState, useEffect } from "react";
 import { Heart } from "lucide-react";
 import PageThemeWrapper from "@/components/layout/PageThemeWrapper";
 import MenuTileGrid from "@/components/ui/MenuTileGrid";
-import MenuMobileSwipe from "@/components/ui/MenuMobileSwipe";
-import MenuListView from "@/components/ui/MenuListView";
 import FavoritesPanel from "@/components/ui/FavoritesPanel";
 import { getFavorites, toggleFavorite, setFavorites } from "@/lib/favorites";
 import type { MenuCategory, MenuItem, PageHeaderData } from "@/types";
@@ -58,7 +56,6 @@ export default function MenuPageClient({ categories, initialItems, header }: Pro
 
   const [favorites, setFavoritesState] = useState<string[]>([]);
   const [showFavorites, setShowFavorites] = useState(false);
-  const [mobileViewMode, setMobileViewMode] = useState<"swipe" | "list">("swipe");
 
   useEffect(() => {
     setFavoritesState(getFavorites());
@@ -110,8 +107,8 @@ export default function MenuPageClient({ categories, initialItems, header }: Pro
 
         {/* Content area — fills remaining height */}
         <div className="flex-1 min-h-0">
-          {/* Desktop grid — hidden on mobile */}
-          <div className="hidden md:block h-full">
+          {/* One layout for every screen: tiles (two across on phones, three on larger screens) and text menus. */}
+          <div className="h-full">
             <MenuTileGrid
               key={section?.id}
               items={activeItems}
@@ -123,45 +120,14 @@ export default function MenuPageClient({ categories, initialItems, header }: Pro
               onToggleFavorite={handleToggleFavorite}
             />
           </div>
-
-          {/* Mobile swipe/list — hidden on desktop */}
-          <div className="md:hidden h-full">
-            {mobileViewMode === "swipe" ? (
-              <MenuMobileSwipe
-                key={section?.id}
-                items={activeItems}
-                tabs={activeTabs}
-                textColor={theme.text}
-                mutedColor={theme.muted}
-                bgColor={theme.bg}
-                favorites={favorites}
-                onToggleFavorite={handleToggleFavorite}
-                onOpenFavorites={() => setShowFavorites(true)}
-                onToggleListView={() => setMobileViewMode("list")}
-              />
-            ) : (
-              <MenuListView
-                key={section?.id}
-                items={activeItems}
-                tabs={activeTabs}
-                textColor={theme.text}
-                mutedColor={theme.muted}
-                bgColor={theme.bg}
-                favorites={favorites}
-                onToggleFavorite={handleToggleFavorite}
-                onOpenFavorites={() => setShowFavorites(true)}
-                onToggleSwipeView={() => setMobileViewMode("swipe")}
-              />
-            )}
-          </div>
         </div>
       </div>
 
-      {/* Desktop floating favorites button */}
+      {/* Floating favorites button */}
       {favorites.length > 0 && (
         <button
           onClick={() => setShowFavorites(true)}
-          className="fixed bottom-6 right-6 z-40 hidden md:flex items-center gap-2 px-4 py-2.5 rounded-full shadow-lg transition-transform hover:scale-105"
+          className="fixed bottom-4 right-4 md:bottom-6 md:right-6 z-40 flex items-center gap-2 px-4 py-2.5 rounded-full shadow-lg transition-transform hover:scale-105"
           style={{ backgroundColor: "#C97D5A", color: "#fff" }}
         >
           <Heart size={16} fill="#fff" />
