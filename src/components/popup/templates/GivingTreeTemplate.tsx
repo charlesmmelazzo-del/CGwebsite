@@ -27,7 +27,8 @@ import Intro from "../givingTree/Intro";
 import Partners from "../givingTree/Partners";
 import Recipes from "../givingTree/Recipes";
 import { GivingTreeStyles } from "../givingTree/theme";
-import Tree, { ornamentRect, zoneRect } from "../givingTree/Tree";
+import Tree, { ornamentRect } from "../givingTree/Tree";
+import { TypeIcon } from "../givingTree/icons";
 import ZoneList from "../givingTree/ZoneList";
 import { ZOOM_MS, useReducedMotion } from "../givingTree/motion";
 
@@ -50,6 +51,7 @@ export default function GivingTreeTemplate({ cocktails, recordInteraction, isSan
   const [intro, setIntro] = useState<boolean | null>(null);
   const [zone, setZone] = useState<OppType | "all" | null>(null);
   const [orgFilter, setOrgFilter] = useState<string | null>(null);
+  const [typeFilter, setTypeFilter] = useState<OppType | null>(null);
   const [selected, setSelected] = useState<PublicOpportunity | null>(null);
   const [success, setSuccess] = useState<ClaimSuccess | null>(null);
   const [extraStars, setExtraStars] = useState<PublicStar[]>([]);
@@ -103,6 +105,8 @@ export default function GivingTreeTemplate({ cocktails, recordInteraction, isSan
 
   const orgs = useMemo(() => new Map((state?.orgs ?? []).map((o) => [o.id, o])), [state]);
   const opps = useMemo(() => state?.opportunities ?? [], [state]);
+  // Kinds of giving on the tree right now, for the key.
+  const kinds = useMemo(() => (["gift", "cash", "volunteer"] as OppType[]).filter((k) => opps.some((o) => o.type === k)), [opps]);
   const openOrgIds = useMemo(() => new Set(opps.map((o) => o.orgId)), [opps]);
 
   const stockings = useMemo(() => {
@@ -114,7 +118,7 @@ export default function GivingTreeTemplate({ cocktails, recordInteraction, isSan
   }, [state, extraStars]);
 
   const listItems = useMemo(
-    () => opps.filter((o) => (zone === "all" || o.zone === zone) && (!orgFilter || o.orgId === orgFilter)),
+    () => opps.filter((o) => (zone === "all" || o.type === zone) && (!orgFilter || o.orgId === orgFilter)),
     [opps, zone, orgFilter]
   );
 
@@ -123,15 +127,17 @@ export default function GivingTreeTemplate({ cocktails, recordInteraction, isSan
     window.setTimeout(() => setSelected(o), reduced ? 0 : ZOOM_MS);
   }
 
+  // Kinds of giving are mixed across the tree, so picking one filters the
+  // ornaments (the rest fade back) and opens its list, rather than zooming in.
   function openZone(z: OppType) {
     setZone(z);
-    // On a phone the list covers the lower part of the screen: fit the zone
-    // into the part above it.
-    tree.current?.zoomTo(zoneRect(z, state?.zones), { visible: window.innerWidth < 900 ? 0.45 : 1 });
+    setTypeFilter(z);
+    tree.current?.fit();
   }
 
   function showWholeTree() {
     setZone(null);
+    setTypeFilter(null);
     tree.current?.fit();
   }
 
@@ -259,9 +265,9 @@ export default function GivingTreeTemplate({ cocktails, recordInteraction, isSan
                 }}
               >
                 <option value="all">{COPY.wholeTree}</option>
-                {(["volunteer", "gift", "cash"] as OppType[]).map((z) => (
+                {kinds.map((z) => (
                   <option key={z} value={z}>
-                    {COPY.zoneLabels[z]} ({opps.filter((o) => o.zone === z && (!orgFilter || o.orgId === orgFilter)).length})
+                    {COPY.legendLabels[z]} ({opps.filter((o) => o.type === z && (!orgFilter || o.orgId === orgFilter)).length})
                   </option>
                 ))}
                 <option value="partners">{COPY.partnersButton}</option>
@@ -288,7 +294,7 @@ export default function GivingTreeTemplate({ cocktails, recordInteraction, isSan
             )}
 
             <div className="relative flex-1 min-h-0">
-              <Tree ref={tree} opportunities={opps} ornaments={state.ornaments} zones={state.zones} orgFilter={orgFilter} onOpen={openOrnament} onZone={openZone} sheetOpen={zone !== null} />
+              <Tree ref={tree} opportunities={opps} ornaments={state.ornaments} zones={state.zones} orgFilter={orgFilter} typeFilter={typeFilter} onOpen={openOrnament} onZone={openZone} sheetOpen={zone !== null} />
               {opps.length === 0 && (
                 <div className="absolute inset-0 z-20 flex items-center justify-center p-6 bg-black/60">
                   <div className="gt-card p-5 max-w-sm text-center space-y-3">
@@ -302,6 +308,37 @@ export default function GivingTreeTemplate({ cocktails, recordInteraction, isSan
               )}
               {zone && <ZoneList zone={zone} opportunities={listItems} orgs={orgs} onOpen={openOrnament} onClose={() => setZone(null)} />}
             </div>
+            {/* The key: what each icon means, and a filter by kind of giving. */}
+            {kinds.length > 0 && (
+              <div className="gt-legend px-3 py-2">
+                <p className="sr-only">{COPY.legendTitle}</p>
+                <div className="flex gap-2 overflow-x-auto" role="group" aria-label={COPY.legendTitle}>
+                  {kinds.length > 1 && (
+                    <button type="button" className="gt-chip" aria-pressed={!typeFilter} onClick={showWholeTree}>
+                      {COPY.legendAll}
+                    </button>
+                  )}
+                  {kinds.map((k) => (
+                    <button
+                      key={k}
+                      type="button"
+                      className="gt-chip"
+                      aria-pressed={typeFilter === k}
+                      onClick={() => {
+                        setZone(null);
+                        setTypeFilter(typeFilter === k ? null : k);
+                      }}
+                    >
+                      <span className="gt-chip-icon" data-type={k}>
+                        <TypeIcon type={k} size={16} />
+                      </span>
+                      {COPY.legendLabels[k]}
+                    </button>
+                  ))}
+                </div>
+                <p className="gt-small gt-muted mt-1">{COPY.legendHint}</p>
+              </div>
+            )}
           </div>
         )}
 

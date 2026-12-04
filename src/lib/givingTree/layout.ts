@@ -194,11 +194,16 @@ export function autoPlace(zoneKey: OppType | ZoneBand, count: number): { spacing
  * others.
  */
 export function placeOrnaments<T extends { id: string; zone: OppType; x: number | null; y: number | null }>(
-  items: T[]
+  items: T[],
+  opts: { mixed?: boolean } = {}
 ): Map<string, { x: number; y: number; size: number }> {
   const out = new Map<string, { x: number; y: number; size: number }>();
-  for (const z of zoneBands(zoneCounts(items))) {
-    const inZone = items.filter((i) => i.zone === z.key);
+  // Mixed: every kind of ornament shares the whole tree (icons tell them apart).
+  const bands: ZoneBand[] = opts.mixed
+    ? [{ key: "gift", y0: ZONES[0].y0, y1: ZONES[ZONES.length - 1].y1 }]
+    : zoneBands(zoneCounts(items));
+  for (const z of bands) {
+    const inZone = opts.mixed ? items : items.filter((i) => i.zone === z.key);
     const { spacing, points } = autoPlace(z, inZone.length);
     const size = Math.min(12, spacing * 0.8);
     inZone.forEach((item, i) => {

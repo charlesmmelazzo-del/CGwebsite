@@ -133,6 +133,10 @@ const CSS = `
     url("data:image/svg+xml;utf8,<svg xmlns='http://www.w3.org/2000/svg' width='90' height='90'><filter id='f'><feTurbulence type='fractalNoise' baseFrequency='1.1' numOctaves='3' stitchTiles='stitch'/><feColorMatrix values='0 0 0 0 1 0 0 0 0 1 0 0 0 0 1 0 0 0 0.28 0'/></filter><rect width='100%' height='100%' filter='url(%23f)'/></svg>");
   box-shadow: 0 5px 9px rgba(70,45,25,0.28);
 }
+.gt-ornament-icon { color: rgba(255, 250, 243, 0.95); filter: drop-shadow(0 1px 1px rgba(0,0,0,0.25)); pointer-events: none; }
+.gt-ornament[data-shape="cone"] .gt-ornament-icon { margin-top: 30%; }
+/* Light felt gets a dark icon. */
+.gt-ornament[data-variant="3"] .gt-ornament-icon, .gt-ornament[data-variant="7"] .gt-ornament-icon { color: rgba(42, 38, 34, 0.78); filter: none; }
 .gt-ornament[data-shape="ball"] { border-radius: 50%; }
 .gt-ornament[data-shape="egg"] { border-radius: 50% 50% 46% 46% / 42% 42% 58% 58%; }
 .gt-ornament[data-shape="cone"] { border-radius: 0; clip-path: polygon(50% 0, 94% 92%, 50% 100%, 6% 92%); box-shadow: none; }
@@ -154,6 +158,17 @@ const CSS = `
 .gt-ornament-title { font-weight: 600; padding: 0 6%; word-break: break-word; }
 .gt-meter { height: 6px; border-radius: 3px; background: rgba(0,0,0,0.15); overflow: hidden; }
 .gt-meter > span { display: block; height: 100%; background: var(--gt-accent); }
+/* The key under the tree: each icon, and a tap-to-filter chip. */
+.gt-legend { border-top: 1px solid var(--gt-line); background: var(--gt-bg); }
+.gt-chip {
+  display: inline-flex; align-items: center; gap: 6px; min-height: 36px; padding: 0 12px; border-radius: 999px;
+  border: 1px solid var(--gt-line); background: var(--gt-surface); color: var(--gt-ink);
+  font-size: var(--gt-size-s); font-weight: 500; white-space: nowrap; cursor: pointer;
+}
+.gt-chip[aria-pressed="true"] { background: var(--gt-ink); color: var(--gt-bg); border-color: var(--gt-ink); }
+.gt-chip-icon { display: inline-flex; align-items: center; justify-content: center; width: 24px; height: 24px; border-radius: 50%; background: var(--gt-accent); color: var(--gt-accent-ink); }
+.gt-chip-icon[data-type="cash"] { background: #1f6b4f; }
+.gt-chip-icon[data-type="volunteer"] { background: #27448f; }
 .gt-zone-label {
   position: absolute; transform: translate(-50%, -50%); padding: 3px 12px; border-radius: 999px;
   background: rgba(239,233,225,0.92); color: #2a2622; border: 1px solid rgba(42,38,34,0.18);

@@ -9,6 +9,7 @@ import { COPY } from "@/lib/givingTree/copy";
 import { LABEL_ROOM, TIERS, TREE, ZONES, halfWidthAt, zoneHalfWidth, type ZoneBand } from "@/lib/givingTree/layout";
 import type { OppType, PublicOpportunity, PublicOrnament } from "@/lib/givingTree/types";
 import PanZoom, { type PanZoomHandle } from "./PanZoom";
+import { TypeIcon } from "./icons";
 
 /** Tree units to content pixels. */
 export const UNIT = 10;
@@ -99,7 +100,10 @@ export function Ornament({ o, at, dim, onOpen }: { o: PublicOpportunity; at: Dra
       title={o.title}
       style={{ left: at.x * UNIT, top: at.y * UNIT, width: w, height: px }}
       onClick={onOpen}
-    />
+    >
+      {/* What kind of giving it is: a present, a dollar bill or a heart. */}
+      <TypeIcon type={o.type} className="gt-ornament-icon" size={Math.max(8, px * (shape === "cone" ? 0.38 : 0.5))} />
+    </button>
   );
 }
 
@@ -110,12 +114,14 @@ export default forwardRef<PanZoomHandle, {
   /** Bands for the zones in use; an unused zone gets no label. */
   zones?: ZoneBand[];
   orgFilter: string | null;
+  /** Show only this kind of ornament; the rest fade back. */
+  typeFilter?: OppType | null;
   onOpen: (o: PublicOpportunity, at?: { x: number; y: number; size: number }) => void;
   onZone: (zone: OppType) => void;
   overlay?: React.ReactNode;
   /** A list sheet covers the lower part of the view. */
   sheetOpen?: boolean;
-}>(function Tree({ opportunities, ornaments, zones = ZONES, orgFilter, onOpen, onZone, overlay, sheetOpen }, ref) {
+}>(function Tree({ opportunities, ornaments, zones = ZONES, orgFilter, typeFilter = null, onOpen, onZone, overlay, sheetOpen }, ref) {
   const byId = new Map(opportunities.map((o) => [o.id, o]));
   const drawn =
     ornaments?.filter((a) => byId.has(a.oppId)) ??
@@ -152,7 +158,7 @@ export default forwardRef<PanZoomHandle, {
           {drawn.map((a) => {
             const o = byId.get(a.oppId)!;
             // Keyed by the pledge count too, so a fresh ongoing ornament hangs itself in.
-            return <Ornament key={a.key} o={o} at={a} dim={!!orgFilter && o.orgId !== orgFilter} onOpen={() => onOpen(o, a)} />;
+            return <Ornament key={a.key} o={o} at={a} dim={(!!orgFilter && o.orgId !== orgFilter) || (!!typeFilter && o.type !== typeFilter)} onOpen={() => onOpen(o, a)} />;
           })}
           {/* Zone labels: readable when zoomed out, out of the way when zoomed in. */}
           {scale < 1.4 &&

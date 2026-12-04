@@ -57,6 +57,11 @@ export const COPY = {
   openSky: "See what we've given",
   backToTree: "Back to the tree",
   zoneLabels: { volunteer: "Volunteer", gift: "Gifts", cash: "Funds" } as Record<OppType, string>,
+  // ── Key under the tree (each icon, and a filter) ──
+  legendTitle: "Ornament key",
+  legendLabels: { gift: "Drop off a gift", cash: "Give money", volunteer: "Volunteer" } as Record<OppType, string>,
+  legendHint: "Tap one to show only those ornaments.",
+  legendAll: "All",
   zoneListTitle: (zone: string) => `${zone}: all ornaments`,
   zoneEmpty: "Every ornament here has been claimed. Thank you!",
   filteredTo: (org: string) => `Showing ways to give with ${org}`,
