@@ -3,25 +3,27 @@
 import { useMemo, useState } from "react";
 import Image from "next/image";
 import { ChevronDown, Search, X } from "lucide-react";
-import type { MenuTab, BarItem } from "@/types";
+import type { MenuTab, BarItem, MenuItem } from "@/types";
+import EnlargedTileOverlay from "./EnlargedTileOverlay";
 
 interface Props {
   tab: MenuTab;
   textColor: string;
   mutedColor: string;
+  bgColor?: string;
 }
 
 const norm = (s: string) => s.normalize("NFD").replace(/[̀-ͯ]/g, "").toLowerCase();
 
 /** One item: name (and price when shown), its Toast description under it; tap a long description to read all of it. */
-function Row({ item, textColor, mutedColor }: { item: BarItem; textColor: string; mutedColor: string }) {
+function Row({ item, textColor, mutedColor, onDetail }: { item: BarItem; textColor: string; mutedColor: string; onDetail: (m: MenuItem) => void }) {
   const [open, setOpen] = useState(false);
-  const long = item.description.length > 110;
+  const long = !item.detail && item.description.length > 110;
   return (
     <li
-      className={`flex gap-3 py-3 ${long ? "cursor-pointer" : ""}`}
+      className={`flex gap-3 py-3 ${long || item.detail ? "cursor-pointer" : ""}`}
       style={{ borderBottom: `1px solid ${textColor}12` }}
-      onClick={long ? () => setOpen((o) => !o) : undefined}
+      onClick={item.detail ? () => onDetail(item.detail!) : long ? () => setOpen((o) => !o) : undefined}
     >
       {item.imageUrl && (
         <div className="relative shrink-0 w-14 h-14 rounded-sm overflow-hidden" style={{ backgroundColor: `${textColor}10` }}>
@@ -45,6 +47,7 @@ function Row({ item, textColor, mutedColor }: { item: BarItem; textColor: string
             {item.description}
           </p>
         )}
+        {item.detail?.tagLine && <p className="text-[0.8rem] italic leading-snug mt-0.5" style={{ color: textColor, opacity: 0.7 }}>{item.detail.tagLine}</p>}
       </div>
     </li>
   );
@@ -54,10 +57,11 @@ function Row({ item, textColor, mutedColor }: { item: BarItem; textColor: string
  * A "Live from Toast" chapter: a text menu (Greatest Hits, Classics, Beer & Wine, Spirits…), straight from Toast.
  * Sections open and close with a tap; a long list (the spirits) gets a search box.
  */
-export default function BarMenuView({ tab, textColor, mutedColor }: Props) {
+export default function BarMenuView({ tab, textColor, mutedColor, bgColor = "#3a2a24" }: Props) {
   const bar = tab.bar;
   const [openIds, setOpenIds] = useState<Set<string>>(() => new Set(bar && !bar.collapsed ? bar.sections.map((s) => s.id) : []));
   const [q, setQ] = useState("");
+  const [detail, setDetail] = useState<MenuItem | null>(null);
 
   const sections = useMemo(() => {
     if (!bar) return [];
@@ -110,7 +114,7 @@ export default function BarMenuView({ tab, textColor, mutedColor }: Props) {
       {bar.sections.length === 1 && sections.length === 1 && (
         <div>
           {sections[0].note && <p className="text-xs italic pt-1" style={{ color: mutedColor }}>{sections[0].note}</p>}
-          <ul>{sections[0].items.map((it) => <Row key={it.id} item={it} textColor={textColor} mutedColor={mutedColor} />)}</ul>
+          <ul>{sections[0].items.map((it) => <Row key={it.id} item={it} textColor={textColor} mutedColor={mutedColor} onDetail={setDetail} />)}</ul>
         </div>
       )}
       {bar.sections.length > 1 && sections.map((s) => {
@@ -135,7 +139,7 @@ export default function BarMenuView({ tab, textColor, mutedColor }: Props) {
               <div>
                 {s.note && <p className="text-xs italic pt-2" style={{ color: mutedColor }}>{s.note}</p>}
                 <ul>
-                  {s.items.map((it) => <Row key={it.id} item={it} textColor={textColor} mutedColor={mutedColor} />)}
+                  {s.items.map((it) => <Row key={it.id} item={it} textColor={textColor} mutedColor={mutedColor} onDetail={setDetail} />)}
                 </ul>
               </div>
             )}
@@ -145,6 +149,7 @@ export default function BarMenuView({ tab, textColor, mutedColor }: Props) {
       {searching && !sections.length && (
         <p className="py-10 text-center text-sm opacity-50">Nothing matches “{q}”.</p>
       )}
+      {detail && <EnlargedTileOverlay item={detail} onClose={() => setDetail(null)} textColor={textColor} mutedColor={mutedColor} bgColor={bgColor} />}
       {bar.pricesWithheld && (
         <p className="pt-6 text-center text-[11px] italic" style={{ color: mutedColor }}>Ask your bartender for pours, pricing and flights.</p>
       )}

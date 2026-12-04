@@ -204,7 +204,7 @@ export default function MenuListView({
         {activePdfTab && (
           <div>
             <SectionDivider label={activePdfTab.label} mutedColor={mutedColor} />
-            <MenuDocView tab={activePdfTab} textColor={textColor} mutedColor={mutedColor} layout="stack" />
+            <MenuDocView tab={activePdfTab} textColor={textColor} mutedColor={mutedColor} bgColor={bgColor} layout="stack" />
           </div>
         )}
         {visibleSections.length === 0 && !activePdfTab && (

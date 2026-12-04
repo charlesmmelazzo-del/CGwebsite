@@ -270,7 +270,7 @@ export default function MenuTileGrid({ items, tabs, textColor, mutedColor, bgCol
               {tab.comingSoon && <ComingSoonBanner text={tab.comingSoon.long} />}
               {isDocTab(tab) ? (
                 <div className="mb-8">
-                  <MenuDocView tab={tab} textColor={textColor} mutedColor={mutedColor} layout="spread" />
+                  <MenuDocView tab={tab} textColor={textColor} mutedColor={mutedColor} bgColor={bgColor} layout="spread" />
                 </div>
               ) : (
                 <div className="grid grid-cols-3 gap-[3px] mb-8">
