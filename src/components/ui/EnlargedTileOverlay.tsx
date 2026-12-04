@@ -40,8 +40,8 @@ export default function EnlargedTileOverlay({ item, onClose, textColor, mutedCol
 
   return (
     <>
-      <div className="fixed inset-0 z-50 bg-black/70 animate-fade-in" onClick={onClose} />
-      <div className="fixed inset-0 z-50 flex items-center justify-center p-4 md:p-6 pointer-events-none">
+      <div className="fixed inset-0 z-[200] bg-black/70 animate-fade-in" onClick={onClose} />
+      <div className="fixed inset-0 z-[201] flex items-center justify-center p-4 pt-[calc(var(--header-h,52px)+12px)] md:p-6 md:pt-[calc(var(--header-h,72px)+16px)] pointer-events-none">
         <div className="pointer-events-auto relative w-full max-h-full flex flex-col" style={{ maxWidth: "440px" }}>
           <button
             onClick={(e) => { e.stopPropagation(); onClose(); }}
@@ -77,10 +77,10 @@ export default function EnlargedTileOverlay({ item, onClose, textColor, mutedCol
                 <p className="italic font-medium leading-snug text-[0.95rem]">{item.ingredients}</p>
               )}
               {item.tastingNotes && (
-                <p className="italic leading-snug text-[0.95rem]" style={{ color: mutedColor }}>{bracketed(item.tastingNotes)}</p>
+                <p className="italic leading-snug text-[0.95rem]" style={{ color: textColor, opacity: 0.78 }}>{bracketed(item.tastingNotes)}</p>
               )}
               {item.tagLine && (
-                <p className="italic leading-snug text-[0.95rem]" style={{ color: mutedColor }}>{item.tagLine}</p>
+                <p className="italic leading-snug text-[0.95rem]" style={{ color: textColor, opacity: 0.78 }}>{item.tagLine}</p>
               )}
               {item.notableNotes && (
                 <p className="pt-2 leading-relaxed text-[0.95rem] text-justify hyphens-auto">{item.notableNotes}</p>
