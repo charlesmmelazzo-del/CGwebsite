@@ -65,7 +65,7 @@ async function fetchViaOpenGraph(url: string): Promise<{ imageUrl: string; capti
       .replace(/&lt;/g,   "<")
       .replace(/&gt;/g,   ">");
 
-    return { imageUrl: ogImage, caption };
+    return { imageUrl: ogImage.replace(/&amp;/g, "&"), caption };
   } catch {
     return null;
   }
