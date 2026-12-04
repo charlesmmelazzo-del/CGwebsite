@@ -3,7 +3,7 @@
 import { useCallback, useEffect, useRef, useState } from "react";
 import { usePathname } from "next/navigation";
 import { Bell, Check, X, Loader2 } from "lucide-react";
-import { notifyState, turnOn, turnOff, OPEN_EVENT, type NotifyState } from "./pushClient";
+import { notifyState, turnOn, turnOff, standalone, OPEN_EVENT, type NotifyState } from "./pushClient";
 
 /**
  * "Be the first to know": the opt-in card for website notifications.
@@ -13,10 +13,11 @@ import { notifyState, turnOn, turnOff, OPEN_EVENT, type NotifyState } from "./pu
  * after three of those it stays away for four months. Anyone can bring it back
  * from the footer's "Get notified" link.
  *
- *   Android and computers → one tap, then the browser's own Allow box.
- *   iPhone/iPad → Apple only allows web notifications for a site added to the
- *   Home Screen, and we only ask guests to do that for Passport. So on Apple
- *   phones and tablets the card offers the email list instead.
+ *   Android, computers, and the iPhone Home Screen app → one tap, then the
+ *   browser's own Allow box.
+ *   iPhone in Safari → Apple only allows web notifications for a site added to
+ *   the Home Screen, so the card walks them through it (and offers email).
+ *   Instagram/Facebook's in-app browser on iPhone → open in Safari first.
  */
 
 const SNOOZE_KEY = "cg-notify-snooze";      // { until: ms, count: n }
@@ -24,6 +25,7 @@ const SEEN_KEY = "cg-notify-seen";
 const HIDDEN_ON = ["/admin", "/popup", "/compete", "/passport"];
 
 const DELAY_MS = 6000;
+const HOMESCREEN_DELAY_MS = 1500;
 
 type View = "ask" | "email" | "done" | "already" | "blocked";
 
@@ -66,7 +68,7 @@ export default function NotifyPrompt() {
       if (!manual) return;
       setView("blocked");
     } else {
-      setView(s === "unsupported" || s === "needs-install" || s === "in-app" ? "email" : "ask");
+      setView(s === "unsupported" ? "email" : "ask");
     }
     setLeaving(false);
     setOpen(true);
@@ -80,7 +82,8 @@ export default function NotifyPrompt() {
     try { onFlag = localStorage.getItem("cg-notify-on") === "1"; } catch { /* ignore */ }
     if (onFlag) return;
     if (readSnooze().until > Date.now()) return;
-    const t = setTimeout(() => { decided.current = true; show(false); }, DELAY_MS);
+    const fromHome = standalone();
+    const t = setTimeout(() => { decided.current = true; show(false); }, fromHome ? HOMESCREEN_DELAY_MS : DELAY_MS);
     return () => clearTimeout(t);
   }, [hiddenHere, show]);
 
@@ -150,8 +153,8 @@ export default function NotifyPrompt() {
 
   if (!open || hiddenHere) return null;
 
-  // iPhone/iPad in a browser can't get website notifications (see above): email only.
-  const emailOnly = state === "unsupported" || state === "needs-install" || state === "in-app";
+  const needsInstall = state === "needs-install" || state === "in-app";
+  const emailOnly = state === "unsupported";
 
   return (
     <div
@@ -218,12 +221,31 @@ export default function NotifyPrompt() {
           </div>
           <p className="cg-notify__body mt-3">
             {emailOnly
-              ? "Get a heads-up by email when we post new events, menus and pop-ups at Common Good. Just the good stuff, never a flood."
+              ? "Get a heads-up when we post new events, menus and pop-ups at Common Good. Just the good stuff, never a flood."
               : `Get a heads-up ${onPhone() ? "on your phone " : ""}when we post new events, menus and pop-ups at Common Good. Just the good stuff, never a flood.`}
           </p>
 
+          {view === "ask" && needsInstall && (
+            <ol className="cg-notify__steps">
+              {state === "in-app" && (
+                <li><span>1</span><p>Open this page in <b>Safari</b> (tap <b>•••</b> then <b>Open in Safari</b>)</p></li>
+              )}
+              <li>
+                <span>{state === "in-app" ? 2 : 1}</span>
+                <p>Tap <ShareIcon /> <b>Share</b> at the bottom of Safari</p>
+              </li>
+              <li>
+                <span>{state === "in-app" ? 3 : 2}</span>
+                <p>Choose <AddIcon /> <b>Add to Home Screen</b></p>
+              </li>
+              <li>
+                <span>{state === "in-app" ? 4 : 3}</span>
+                <p>Open <b>Common Good</b> from your Home Screen and tap <b>Allow</b></p>
+              </li>
+            </ol>
+          )}
 
-          {view === "ask" && (
+          {view === "ask" && !needsInstall && (
             <div className="mt-5 flex flex-wrap items-center gap-3">
               <button type="button" className="cg-notify__btn" onClick={onTurnOn} disabled={busy}>
                 {busy ? <Loader2 size={15} className="animate-spin" /> : <Bell size={15} strokeWidth={1.5} />}
@@ -233,21 +255,24 @@ export default function NotifyPrompt() {
             </div>
           )}
 
-          {view === "email" && (
-            <EmailForm email={email} setEmail={setEmail} busy={busy} onSubmit={onEmail} />
+          {(view === "email" || needsInstall) && (
+            <>
+              {needsInstall && <p className="cg-notify__or">or get it by email</p>}
+              <EmailForm email={email} setEmail={setEmail} busy={busy} onSubmit={onEmail} />
+            </>
           )}
 
-          {view === "ask" && (
+          {view === "ask" && !needsInstall && (
             <button type="button" className="cg-notify__link" onClick={() => setView("email")}>
               Rather get email?
             </button>
           )}
-          {view === "email" && !emailOnly && (
+          {view === "email" && !emailOnly && !needsInstall && (
             <button type="button" className="cg-notify__link" onClick={() => setView("ask")}>
               Back to phone notifications
             </button>
           )}
-          {emailOnly && (
+          {needsInstall && (
             <button type="button" className="cg-notify__link" onClick={() => close(true)}>Not now</button>
           )}
 
@@ -291,3 +316,20 @@ function EmailForm({
   );
 }
 
+/** iOS's Share glyph: a box with an arrow out of the top. */
+function ShareIcon() {
+  return (
+    <svg className="cg-notify__glyph" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="1.6" strokeLinecap="round" strokeLinejoin="round" aria-hidden>
+      <path d="M12 3v12" /><path d="M8 7l4-4 4 4" /><path d="M6 11H5a1 1 0 0 0-1 1v8a1 1 0 0 0 1 1h14a1 1 0 0 0 1-1v-8a1 1 0 0 0-1-1h-1" />
+    </svg>
+  );
+}
+
+/** iOS's Add to Home Screen glyph: a rounded square with a plus. */
+function AddIcon() {
+  return (
+    <svg className="cg-notify__glyph" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="1.6" strokeLinecap="round" aria-hidden>
+      <rect x="4" y="4" width="16" height="16" rx="4" /><path d="M12 8v8M8 12h8" />
+    </svg>
+  );
+}

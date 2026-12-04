@@ -141,7 +141,7 @@ function NotificationsAdmin() {
       setMsg({ kind: "ok", text: "This device is now a test device. “Send test” notifications will come here." });
       load();
     } else if (r.state === "needs-install" || r.state === "in-app") {
-      setMsg({ kind: "err", text: "iPhones and iPads can't get website notifications from a browser tab (Apple only allows it for Home Screen apps, like Passport). Add an Android phone or a computer (Chrome, Edge, Firefox or Mac Safari) as your test device." });
+      setMsg({ kind: "err", text: "On iPhone, add the website to your Home Screen first (Share → Add to Home Screen), open it from there, sign in to /admin and tap this again." });
     } else if (r.state === "blocked") {
       setMsg({ kind: "err", text: "This browser is blocking notifications from the site. Allow them in the browser's site settings and try again." });
     } else {
@@ -292,7 +292,7 @@ function NotificationsAdmin() {
           <div>
             <ImagePicker label="Picture (optional)" value={image} onChange={setImage} />
             <p className="mt-1 text-[11px] text-gray-400 leading-relaxed">
-              Android phones and computers show the picture large. (iPhone guests get the email list instead of website notifications.)
+              Android phones and computers show the picture large. iPhones don&apos;t show pictures in web notifications; they show the Common Good logo with your title and message.
             </p>
           </div>
 
@@ -466,14 +466,14 @@ function Field({ label, count, children }: { label: string; count?: string; chil
   );
 }
 
-/** Rough look of the notification on a computer and an Android phone (iPhones get email instead). */
+/** Rough look of the notification on an iPhone lock screen and an Android phone. */
 function Preview({ title, body, image }: { title: string; body: string; image: string }) {
   const t = title || "Your title";
   const b = body || "Your message shows here.";
   return (
     <div className="space-y-5">
       <div>
-        <p className="mb-2 text-[10px] tracking-widest uppercase text-gray-400">Computer</p>
+        <p className="mb-2 text-[10px] tracking-widest uppercase text-gray-400">iPhone</p>
         <div className="rounded-[22px] p-4" style={{ background: "linear-gradient(160deg,#3b4a5c,#1d2430)" }}>
           <div className="flex gap-3 rounded-2xl bg-white/75 backdrop-blur px-3 py-2.5 shadow">
             {/* eslint-disable-next-line @next/next/no-img-element */}
@@ -484,7 +484,7 @@ function Preview({ title, body, image }: { title: string; body: string; image: s
                 <span className="text-[11px] text-gray-500 shrink-0">now</span>
               </div>
               <p className="text-[13px] text-gray-800 leading-snug line-clamp-4">{b}</p>
-              <p className="text-[11px] text-gray-500 mt-0.5">commongoodcocktailhouse.com</p>
+              <p className="text-[11px] text-gray-500 mt-0.5">from Common Good</p>
             </div>
           </div>
         </div>
