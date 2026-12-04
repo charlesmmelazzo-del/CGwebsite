@@ -83,7 +83,7 @@ export function starLabel(p: Pledge): string {
 /** The tree is filled to about this many ornaments, using copies of open-ended opportunities. */
 export const TREE_FILL = 30;
 /** Ornament looks in theme.tsx. */
-export const ORNAMENT_LOOKS = 6;
+export const ORNAMENT_LOOKS = 10;
 
 export function buildState(all: Data, mode: TreeMode, now = Date.now()): TreeState {
   const d = forMode(all, mode);
