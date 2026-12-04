@@ -210,7 +210,7 @@ export default function MenuMobileSwipe({
   onOpenFavorites,
   onToggleListView,
 }: Props) {
-  const [activeTabId, setActiveTabId] = useState(tabs[0]?.id ?? "");
+  const [activeTabId, setActiveTabId] = useState(() => tabs.find((t) => items.some((i) => i.tabId === t.id))?.id ?? tabs[0]?.id ?? "");
   const [globalIndex, setGlobalIndex] = useState(0);
   const [enlargedItem, setEnlargedItem] = useState<MenuItem | null>(null);
   const [enlargedStartFlipped, setEnlargedStartFlipped] = useState(false);
@@ -230,82 +230,35 @@ export default function MenuMobileSwipe({
     cardX.set(0);
   }, [globalIndex, cardX]);
 
-  // Flat list of ALL items across all tabs in tab order
-  const allItems = useMemo(() => {
-    return tabs.flatMap((tab) =>
-      items.filter((i) => i.tabId === tab.id).sort((a, b) => a.order - b.order)
-    );
-  }, [items, tabs]);
+  // Each tab is its own deck: swiping stays inside the tab you picked (and loops around it), so you never slide from
+  // one section into the next.
+  const allItems = useMemo(
+    () => items.filter((i) => i.tabId === activeTabId).sort((a, b) => a.order - b.order),
+    [items, activeTabId]
+  );
+  const activeLabel = tabs.find((t) => t.id === activeTabId)?.label ?? "";
 
-  // Where each section starts in the flat list
-  const sectionBreakpoints = useMemo(() => {
-    const breakpoints: { tabId: string; startIndex: number; count: number }[] = [];
-    let offset = 0;
-    for (const tab of tabs) {
-      const count = items.filter((i) => i.tabId === tab.id).length;
-      if (count > 0) {
-        breakpoints.push({ tabId: tab.id, startIndex: offset, count });
-        offset += count;
-      }
-    }
-    return breakpoints;
-  }, [items, tabs]);
-
-  function getTabForIndex(index: number): string {
-    for (let i = sectionBreakpoints.length - 1; i >= 0; i--) {
-      if (index >= sectionBreakpoints[i].startIndex) return sectionBreakpoints[i].tabId;
-    }
-    return tabs[0]?.id ?? "";
-  }
-
-  function getSectionProgress(index: number): { current: number; total: number; label: string } {
-    for (const bp of sectionBreakpoints) {
-      if (index >= bp.startIndex && index < bp.startIndex + bp.count) {
-        const tab = tabs.find((t) => t.id === bp.tabId);
-        return { current: index - bp.startIndex + 1, total: bp.count, label: tab?.label ?? "" };
-      }
-    }
-    return { current: 0, total: 0, label: "" };
-  }
-
-  // Wrap around for infinite looping
+  // Wrap around for infinite looping within the tab
   const wrappedIndex = allItems.length > 0 ? globalIndex % allItems.length : 0;
   const currentItem = allItems[wrappedIndex] ?? null;
   const isFavorited = currentItem ? favorites.includes(currentItem.id) : false;
-  const progress = getSectionProgress(wrappedIndex);
+  const progress = { current: allItems.length ? wrappedIndex + 1 : 0, total: allItems.length, label: activeLabel };
 
-  // Preview cards — next 2 in the flat list, wrapping
-  const nextItems = [1, 2]
-    .map((offset) => allItems[(wrappedIndex + offset) % allItems.length])
-    .filter(Boolean) as MenuItem[];
-
-  // Keep tab bar in sync as user swipes into new sections
-  useEffect(() => {
-    if (allItems.length > 0) setActiveTabId(getTabForIndex(wrappedIndex));
-    // eslint-disable-next-line react-hooks/exhaustive-deps
-  }, [wrappedIndex, allItems.length]);
+  // Preview cards — next 2 in this tab, wrapping
+  const nextItems = allItems.length > 1
+    ? ([1, 2].map((offset) => allItems[(wrappedIndex + offset) % allItems.length]).filter((x, i, arr) => x && x.id !== currentItem?.id && arr.indexOf(x) === i) as MenuItem[])
+    : [];
 
   function handleTabClick(tabId: string) {
     if (isDocTab(tabs.find((t) => t.id === tabId))) {
       setPdfTabId(tabId);
       return;
     }
-    const bp = sectionBreakpoints.find((b) => b.tabId === tabId);
-    if (!bp || isAnimating.current) return;
-    if (pdfTabId) {
-      // Coming back from a PDF — just show the deck, no swipe-away animation.
-      setPdfTabId(null);
-      setGlobalIndex(bp.startIndex);
-      setActiveTabId(tabId);
-      return;
-    }
-    isAnimating.current = true;
-    animate(cardX, -500, { duration: 0.3, ease: "easeOut" }).then(() => {
-      setGlobalIndex(bp.startIndex);
-      setActiveTabId(tabId);
-      cardX.set(0);
-      isAnimating.current = false;
-    });
+    if (isAnimating.current) return;
+    setPdfTabId(null);
+    setActiveTabId(tabId);
+    setGlobalIndex(0);
+    cardX.set(0);
   }
 
   function handleSwipe(_d: "left" | "right") {
@@ -352,7 +305,7 @@ export default function MenuMobileSwipe({
             >
               <List size={18} />
             </button>
-            {allItems.length > 0 && (
+            {items.length > 0 && (
               <button
                 onClick={() => setPdfTabId(null)}
                 className="h-10 px-5 rounded-full flex items-center gap-2 text-[11px] tracking-widest uppercase transition-opacity hover:opacity-80"
