@@ -304,7 +304,7 @@ function EventCard({
                 width={80}
                 height={80}
                 unoptimized
-                className="object-cover rounded-sm opacity-70"
+                className="object-contain rounded-sm opacity-70"
                 style={{ width: 80, height: 80 }}
               />
             </div>
@@ -332,7 +332,7 @@ function EventCard({
                 width={680}
                 height={340}
                 unoptimized
-                className="w-full max-h-64 object-cover rounded-sm opacity-90"
+                className="mx-auto h-auto w-auto max-h-[80svh] max-w-full object-contain rounded-sm opacity-90"
               />
             </div>
           )}
