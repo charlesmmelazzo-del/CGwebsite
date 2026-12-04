@@ -54,7 +54,7 @@ export default function HomeCarousel({ items, autoAdvance = true, autoAdvanceInt
   if (!items.length) return null;
 
   const introduction = items.find((item): item is CarouselTextItem => item.type === "text");
-  const signupStyle = {
+  const slideStyle = {
     fontFamily: introduction?.fontFamily ?? "var(--font-body)",
     color: introduction?.textColor ?? "#A8C4A0",
     letterSpacing: introduction?.letterSpacing,
@@ -64,7 +64,7 @@ export default function HomeCarousel({ items, autoAdvance = true, autoAdvanceInt
     <div className="relative w-full max-w-3xl mx-auto">
       {/* Carousel */}
       <div className="embla home-carousel-viewport" ref={emblaRef}>
-        <div className="embla__container">
+        <div className="embla__container" style={slideStyle}>
           {items.map((item) => (
             <div key={item.id} className="embla__slide px-10 md:px-4">
               <SlideContent item={item} onExpand={setExpandedImage} />
@@ -143,7 +143,7 @@ function SlideLink({ label, url, newTab }: { label: string; url: string; newTab?
         href={url}
         target={newTab ? "_blank" : undefined}
         rel={newTab ? "noopener noreferrer" : undefined}
-        className="inline-block px-6 py-2.5 bg-[#C97D5A] text-white text-xs tracking-widest uppercase hover:bg-[#b86d4a] transition-colors rounded-sm"
+        className="inline-block px-6 py-2.5 border border-current text-inherit text-sm uppercase hover:bg-white/10 transition-colors rounded-sm"
       >
         {label}
       </a>
@@ -165,7 +165,7 @@ function SlideContent({
       <div className="py-10 px-6" style={{ textAlign: align }}>
         <p
           style={{
-            fontFamily: t.fontFamily ?? "var(--font-display)",
+            fontFamily: t.fontFamily ?? "inherit",
             fontSize:   t.fontSize ? `${t.fontSize}px` : undefined,
             color:      t.textColor ?? undefined,
             letterSpacing: t.letterSpacing ?? undefined,
@@ -194,7 +194,7 @@ function SlideContent({
             className="object-contain max-h-[calc(100dvh-280px)] md:max-h-96 w-auto rounded-sm"
           />
           {img.expandedImageUrl && (
-            <p className="text-center text-xs mt-2 opacity-60 tracking-widest uppercase">
+            <p className="text-center text-sm mt-2 uppercase">
               Tap to expand
             </p>
           )}
@@ -241,7 +241,7 @@ function InstagramSlide({ item }: { item: CarouselInstagramItem }) {
           target="_blank"
           rel="noopener noreferrer"
           className="flex flex-col items-center gap-3 py-8 px-6 text-center"
-          style={{ color: item.textColor ?? "#A8C4A0" }}
+          style={{ color: item.textColor ?? "inherit" }}
           onClick={!item.instagramUrl ? (e) => e.preventDefault() : undefined}
         >
           <InstagramIcon size={32} />
@@ -277,7 +277,7 @@ function InstagramSlide({ item }: { item: CarouselInstagramItem }) {
           </div>
         </div>
         {truncated && (
-          <p className="mx-auto max-w-md px-4 text-center text-sm leading-relaxed" style={{ color: item.textColor ?? "#A8C4A0" }}>
+          <p className="mx-auto max-w-md px-4 text-center text-sm leading-relaxed" style={{ color: item.textColor ?? "inherit" }}>
             {truncated}
           </p>
         )}
@@ -322,7 +322,7 @@ function CarouselForm({ item }: { item: CarouselFormItem }) {
     return (
       <div className="py-10 text-center">
         <p className="text-lg tracking-wider">Thank you!</p>
-        <p className={mailingList ? "text-sm mt-2" : "text-sm mt-2 opacity-60"}>
+        <p className="text-sm mt-2">
           {mailingList ? "You’re on the Common Good mailing list." : "We received your submission."}
         </p>
       </div>
@@ -347,9 +347,9 @@ function CarouselForm({ item }: { item: CarouselFormItem }) {
             <h3
               className="mb-2 leading-tight"
               style={{
-                fontFamily:  item.titleFontFamily ?? (mailingList ? "inherit" : "var(--font-display)"),
+                fontFamily:  item.titleFontFamily ?? "inherit",
                 fontSize:    item.titleFontSize ? `${item.titleFontSize}px` : "1.25rem",
-                color:       item.titleColor ?? undefined,
+                color:       item.titleColor ?? "inherit",
                 textAlign:   item.titleAlignment ?? "center",
               }}
             >
@@ -358,10 +358,10 @@ function CarouselForm({ item }: { item: CarouselFormItem }) {
           )}
           {item.description && (
             <p
-              className={mailingList ? "mb-4 leading-relaxed" : "mb-4 leading-relaxed opacity-70"}
+              className="mb-4 leading-relaxed"
               style={{
                 fontSize:  item.descriptionFontSize ? `${item.descriptionFontSize}px` : "0.875rem",
-                color:     item.descriptionColor ?? undefined,
+                color:     item.descriptionColor ?? "inherit",
                 textAlign: item.titleAlignment ?? "center",
               }}
             >
@@ -375,7 +375,7 @@ function CarouselForm({ item }: { item: CarouselFormItem }) {
         {mailingList && <input type="text" name="website" hidden tabIndex={-1} autoComplete="off" />}
         {item.fields.map((field) => (
           <div key={field.id}>
-            <label htmlFor={`${formInstance}-${field.id}`} className={`block text-xs mb-1 uppercase ${mailingList ? "" : "tracking-wider opacity-70"}`}>
+            <label htmlFor={`${formInstance}-${field.id}`} className="block text-sm mb-1 uppercase">
               {field.label}{field.required && " *"}
             </label>
             {field.type === "textarea" ? (
@@ -385,7 +385,7 @@ function CarouselForm({ item }: { item: CarouselFormItem }) {
                 rows={3}
                 value={values[field.id] ?? ""}
                 onChange={(e) => setValues((v) => ({ ...v, [field.id]: e.target.value }))}
-                className="w-full bg-transparent border-b border-current/30 focus:border-current/70 outline-none py-1 text-sm resize-none transition-colors"
+                className="w-full bg-transparent border-b border-current/70 focus:border-current outline-none py-1 text-sm resize-none transition-colors"
               />
             ) : (
               <input
@@ -395,7 +395,7 @@ function CarouselForm({ item }: { item: CarouselFormItem }) {
                 required={field.required}
                 value={values[field.id] ?? ""}
                 onChange={(e) => setValues((v) => ({ ...v, [field.id]: e.target.value }))}
-                className="w-full bg-transparent border-b border-current/30 focus:border-current/70 outline-none py-1 text-sm transition-colors"
+                className="w-full bg-transparent border-b border-current/70 focus:border-current outline-none py-1 text-sm transition-colors"
               />
             )}
           </div>
@@ -408,9 +408,7 @@ function CarouselForm({ item }: { item: CarouselFormItem }) {
         <button
           type="submit"
           disabled={loading}
-          className={`mt-4 w-full py-2.5 text-sm uppercase transition-colors disabled:opacity-50 ${mailingList
-            ? "border border-current bg-transparent text-inherit hover:bg-white/10"
-            : "bg-[#C97D5A] text-white tracking-widest hover:bg-[#b86d4a]"}`}
+          className="mt-4 w-full py-2.5 border border-current bg-transparent text-inherit text-sm uppercase hover:bg-white/10 transition-colors disabled:opacity-50"
         >
           {loading ? "Sending..." : item.submitLabel || "Submit"}
         </button>
