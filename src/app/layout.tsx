@@ -46,9 +46,9 @@ export const metadata: Metadata = {
     type: "website",
     locale: "en_US",
   },
-  // The website asks only for notifications, never to be added to the Home
-  // Screen (that's Passport's thing), so it has no web-app manifest. This icon
-  // is just what a phone shows for a bookmark.
+  // Home-screen install (needed for notifications on iPhone): see src/app/site.webmanifest.
+  manifest: "/site.webmanifest",
+  appleWebApp: { capable: true, title: "Common Good", statusBarStyle: "black" },
   icons: { apple: "/icons/apple-touch-icon.png" },
   twitter: {
     card: "summary_large_image",
