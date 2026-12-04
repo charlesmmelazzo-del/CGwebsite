@@ -67,34 +67,6 @@ function ComingSoonBanner({ text }: { text: string }) {
   );
 }
 
-// ─── Section Header ───────────────────────────────────────────────────────────
-function SectionHeader({
-  id,
-  label,
-  mutedColor,
-}: {
-  id: string;
-  label: string;
-  mutedColor: string;
-}) {
-  return (
-    <div
-      id={id}
-      className="flex items-center gap-3 py-3 px-3"
-      style={{ scrollMarginTop: "12px" }}
-    >
-      <div className="flex-1 h-px" style={{ backgroundColor: `${mutedColor}30` }} />
-      <p
-        className="tracking-[0.25em] uppercase shrink-0 text-xs"
-        style={{ fontFamily: "var(--font-display)", color: mutedColor, opacity: 0.7 }}
-      >
-        {label}
-      </p>
-      <div className="flex-1 h-px" style={{ backgroundColor: `${mutedColor}30` }} />
-    </div>
-  );
-}
-
 // ─── Grid Tile ────────────────────────────────────────────────────────────────
 function MenuTile({
   item,
@@ -238,11 +210,8 @@ export default function MenuTileGrid({ items, tabs, textColor, mutedColor, bgCol
         <div className="max-w-5xl mx-auto px-0 pb-8">
           {sections.filter(({ tab }) => tab.id === shownId).map(({ tab, items: tabItems }) => (
             <div key={tab.id}>
-              <SectionHeader
-                id={`section-${tab.id}`}
-                label={tab.label}
-                mutedColor={mutedColor}
-              />
+              {/* The tab bar already names the page; no repeated heading. */}
+              <div id={`section-${tab.id}`} data-label={tab.label} className="h-3" />
               {tab.comingSoon && <ComingSoonBanner text={tab.comingSoon.long} />}
               {isDocTab(tab) ? (
                 <div className="mb-8">
