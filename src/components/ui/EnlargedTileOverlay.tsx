@@ -59,15 +59,11 @@ export default function EnlargedTileOverlay({ item, onClose, textColor, mutedCol
                 {item.chapter}
               </p>
             )}
-            <div className={`relative w-full aspect-[4/3] ${item.chapter ? "" : "mt-0"}`} style={{ backgroundColor: `${textColor}0f` }}>
-              {imgSrc ? (
+            {imgSrc && (
+              <div className="relative w-full aspect-[4/3]" style={{ backgroundColor: `${textColor}0f` }}>
                 <Image src={imgSrc} alt={item.alt ?? item.title} fill className="object-cover" sizes="440px" />
-              ) : (
-                <div className="absolute inset-0 flex items-center justify-center">
-                  <span className="select-none opacity-20" style={{ fontFamily: "var(--font-display)", fontSize: "3rem" }}>CG</span>
-                </div>
-              )}
-            </div>
+              </div>
+            )}
             <div className="px-5 pt-4 pb-6 space-y-2">
               <h2 className="text-xl md:text-2xl leading-snug" style={{ fontFamily: "var(--font-display)", color: item.titleColor ?? textColor }}>
                 {item.title}

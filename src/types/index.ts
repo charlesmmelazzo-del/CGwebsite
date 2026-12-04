@@ -222,7 +222,7 @@ export interface BarTabConfig {
   hiddenItems?: string[];
 }
 
-export interface BarItem { id: string; name: string; description: string; price: string; out: boolean; imageUrl?: string }
+export interface BarItem { id: string; name: string; description: string; price: string; out: boolean; imageUrl?: string; /** A cocktail shown as text until its section has photos: tap for its printed-menu details. */ detail?: MenuItem }
 export interface BarSection { id: string; heading: string; note: string; sub: boolean; items: BarItem[] }
 export interface ComposedBarTab { sections: BarSection[]; itemCount: number; collapsed: boolean; showPrices: boolean; pricesWithheld: boolean; updatedAt: string | null }
 

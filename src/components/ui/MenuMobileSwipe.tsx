@@ -341,7 +341,7 @@ export default function MenuMobileSwipe({
       {pdfTab ? (
         <>
           <div className="flex-1 min-h-0 overflow-y-auto overscroll-contain">
-            <MenuDocView key={pdfTab.id} tab={pdfTab} textColor={textColor} mutedColor={mutedColor} layout="stack" />
+            <MenuDocView key={pdfTab.id} tab={pdfTab} textColor={textColor} mutedColor={mutedColor} bgColor={bgColor} layout="stack" />
           </div>
           <div className="shrink-0 flex items-center justify-center gap-4 py-2 pb-3">
             <button

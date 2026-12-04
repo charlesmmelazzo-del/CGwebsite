@@ -34,10 +34,21 @@ export async function buildMenuPage(allTabs: MenuTab[], allItems: MenuItem[], no
     const list = t.kind === "bible" ? bibleItems(t, chapters, (n) => byName(n))
       : t.kind === "toast" && t.live?.display === "cards" ? toastCardItems(t, feed, byName, { staged: !!t.launchAt })
       : t.kind === "cocktails" || !t.kind ? allItems.filter((i) => i.tabId === t.id && i.active) : [];
-    for (const it of list) {
-      const tab = tabById.get(t.id)!;
-      items.push({ ...it, chapter: tab.label, comingSoon: tab.comingSoon?.short });
+    const tab = tabById.get(t.id)!;
+    const ready = list.map((it) => ({ ...it, chapter: tab.label, comingSoon: tab.comingSoon?.short }));
+    // Photo cards only once every cocktail in the section has a photo; until then it's a text menu (no placeholder
+    // tiles), and tapping a cocktail still opens its printed-menu details.
+    if (ready.length && ready.some((it) => !(it.carouselImageUrl ?? it.imageUrl))) {
+      tab.kind = "toast";
+      tab.bar = {
+        sections: [{ id: `x-${t.id}`, heading: tab.label, note: "", sub: false, items: ready.map((it) => ({
+          id: it.id, name: it.title, description: it.ingredients || it.description || "", price: it.price ?? "", out: false, detail: it,
+        })) }],
+        itemCount: ready.length, collapsed: false, showPrices: true, pricesWithheld: false, updatedAt: null,
+      };
+      continue;
     }
+    items.push(...ready);
   }
   return { tabs: shownTabs, items };
 }

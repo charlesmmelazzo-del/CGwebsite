@@ -14,7 +14,7 @@ export function docHasContent(tab: MenuTab): boolean {
   return tab.kind === "pdf" ? !!tab.pdfPages?.length : tab.kind === "toast" ? !!tab.bar?.sections.length : false;
 }
 
-export default function MenuDocView({ tab, textColor, mutedColor, layout }: { tab: MenuTab; textColor: string; mutedColor: string; layout: "spread" | "stack" }) {
-  if (tab.kind === "toast") return <BarMenuView tab={tab} textColor={textColor} mutedColor={mutedColor} />;
+export default function MenuDocView({ tab, textColor, mutedColor, bgColor, layout }: { tab: MenuTab; textColor: string; mutedColor: string; bgColor?: string; layout: "spread" | "stack" }) {
+  if (tab.kind === "toast") return <BarMenuView tab={tab} textColor={textColor} mutedColor={mutedColor} bgColor={bgColor} />;
   return <MenuPdfView tab={tab} textColor={textColor} mutedColor={mutedColor} layout={layout} />;
 }
