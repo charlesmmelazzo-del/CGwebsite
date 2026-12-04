@@ -54,13 +54,29 @@ export function ComingSoonPanel({ tab, tabs, onChange }: { tab: MenuTab; tabs: M
           <label className={label}>Launch day</label>
           <input type="date" value={date} onChange={(e) => onChange({ launchAt: e.target.value ? launchAtFromDate(e.target.value) : undefined })} className={input} />
         </div>
-        <div>
-          <label className={label}>Replaces on that day</label>
-          <select value={tab.replacesTabId ?? ""} onChange={(e) => onChange({ replacesTabId: e.target.value || undefined })} className={input}>
-            <option value="">Nothing</option>
-            {tabs.filter((t) => t.id !== tab.id).map((t) => <option key={t.id} value={t.id}>{t.label}</option>)}
-          </select>
-        </div>
+        {tab.kind === "bible" || tab.live?.parentId ? (
+          <>
+            <div>
+              <label className={label}>Sneak peek inside</label>
+              <select value={tab.live?.parentId ?? ""} onChange={(e) => onChange({ live: { ...(tab.live ?? {}), parentId: e.target.value || undefined } })} className={input}>
+                <option value="">Choose a category…</option>
+                {tabs.filter((t) => t.kind === "toast" && !t.live?.parentId).map((t) => <option key={t.id} value={t.id}>{t.label}</option>)}
+              </select>
+            </div>
+            <div className="sm:col-span-2">
+              <label className={label}>On launch day, replaces the groups named</label>
+              <input value={tab.live?.replacesName ?? ""} onChange={(e) => onChange({ live: { ...(tab.live ?? {}), replacesName: e.target.value } })} placeholder="e.g. Fall Seasonal" className={input} />
+            </div>
+          </>
+        ) : (
+          <div>
+            <label className={label}>Replaces on that day</label>
+            <select value={tab.replacesTabId ?? ""} onChange={(e) => onChange({ replacesTabId: e.target.value || undefined })} className={input}>
+              <option value="">Nothing</option>
+              {tabs.filter((t) => t.id !== tab.id).map((t) => <option key={t.id} value={t.id}>{t.label}</option>)}
+            </select>
+          </div>
+        )}
       </div>
       <p className="text-xs text-gray-500 mt-3 leading-relaxed">
         {cs ? <>Guests see this section now with a <b>SOON</b> badge and “{cs.long}”. At midnight that day it becomes a regular section{tab.replacesTabId ? <> and <b>{tabs.find((t) => t.id === tab.replacesTabId)?.label ?? "the section it replaces"}</b> disappears</> : null}, with no one touching the website.</>
@@ -83,7 +99,7 @@ export function BibleChapterPanel({ tab, onChange, onAddChapters }: {
   const set = (patch: Partial<BarTabConfig>) => onChange({ live: { ...cfg, ...patch } });
   const tests = useJson<{ testaments: BibleTestament[] }>("/api/admin/menu/live?testaments=1");
   const testament = tests.data?.testaments.find((t) => t.id === cfg.testamentId);
-  const ids = cfg.chapterIds ?? [];
+  const ids = cfg.subs?.length ? Array.from(new Set(cfg.subs.flatMap((x) => x.chapterIds))) : cfg.chapterIds ?? [];
   const chapters = useJson<{ chapters: BibleChapter[] }>(ids.length ? `/api/admin/menu/live?chapters=${ids.join(",")}` : null);
   const hidden = new Set(cfg.hiddenCocktails ?? []);
 
@@ -207,7 +223,6 @@ export function ToastChapterPanel({ tab, onChange }: { tab: MenuTab; onChange: (
   const sources = cfg.sources ?? [];
   const hiddenS = new Set(cfg.hiddenSections ?? []);
   const preview = useMemo(() => composeBarTab(cfg, feed), [cfg, feed]);
-  const usesWithheld = feed ? feed.menus.some((m) => m.prices_withheld && (sources.includes(m.id) || m.sections.some((s) => sources.includes(s.id)))) : false;
 
   const allWithheld = !!feed && sources.length > 0 && sources.every((id) => feed.menus.some((m) => m.prices_withheld && (m.id === id || m.sections.some((x) => x.id === id))));
   const toggleSource = (id: string) => set({ sources: sources.includes(id) ? sources.filter((x) => x !== id) : [...sources, id] });
@@ -255,17 +270,13 @@ export function ToastChapterPanel({ tab, onChange }: { tab: MenuTab; onChange: (
         <p className="text-xs tracking-widest uppercase text-gray-600 mb-3">How it shows</p>
         <div className="space-y-3">
           <div>
-            <label className={label}>Show as</label>
-            <select value={cfg.display ?? "list"} onChange={(e) => set({ display: e.target.value as BarTabConfig["display"] })} className={input}>
-              <option value="list">Text menu (tap a group to open it)</option>
-              <option value="cards">Photo cards (name, photo, tag line; tap for the printed-menu details)</option>
+            <label className={label}>Toast groups show as</label>
+            <select value={cfg.onePage ? "one" : "tabs"} onChange={(e) => set({ onePage: e.target.value === "one" })} className={input}>
+              <option value="tabs">A tab for each group (subgroups as tabs inside)</option>
+              <option value="one">All on one page, tap a group to open it (with search)</option>
             </select>
-            {cfg.display === "cards" && <p className="text-[11px] text-gray-500 mt-1">Each cocktail&apos;s tag line, flavor description, ingredients and notable notes come from its page in the Bible; Toast decides what&apos;s on the menu, the order, names and prices.</p>}
+            <p className="text-[11px] text-gray-500 mt-1">Cocktails show as photo cards automatically once every cocktail on a tab has a photo; until then, as a text menu where tapping a cocktail opens its printed-menu details from the Bible.</p>
           </div>
-          <label className="flex items-start gap-2 text-sm text-gray-700">
-            <input type="checkbox" className="accent-[#C97D5A] mt-1" checked={cfg.showPrices !== false} disabled={allWithheld} onChange={(e) => set({ showPrices: e.target.checked })} />
-            <span>Show prices{usesWithheld && <span className="block text-[11px] text-gray-500">Spirit prices are never sent to the website, so guests only see them in person.</span>}</span>
-          </label>
           {cfg.display !== "cards" && (
             <label className="flex items-center gap-2 text-sm text-gray-700">
               <input type="checkbox" className="accent-[#C97D5A]" checked={!!cfg.showPhotos} onChange={(e) => set({ showPhotos: e.target.checked })} />
@@ -293,7 +304,7 @@ export function ToastChapterPanel({ tab, onChange }: { tab: MenuTab; onChange: (
         </div>
       </div>
 
-      {feed && sources.length > 0 && cfg.display === "cards" && (
+      {feed && sources.length > 0 && !allWithheld && (
         <div className={box}>
           <p className="text-xs tracking-widest uppercase text-gray-600 mb-3">Cocktails</p>
           <div className="space-y-3">
@@ -370,31 +381,23 @@ export function AddFromToast({ onAdd, onClose }: { onAdd: (made: Partial<MenuTab
   const feed = res.data?.feed ?? null;
   const [menuId, setMenuId] = useState("");
   const [mode, setMode] = useState<"groups" | "one">("groups");
-  const [display, setDisplay] = useState<"list" | "cards">("list");
   const menu = feed?.menus.find((m) => m.id === menuId);
-  const tops = menu ? menu.sections.filter((s) => !s.parent) : [];
-  const [picked, setPicked] = useState<string[]>([]);
   useEffect(() => {
     if (!menu) return;
     setMode(/cocktail hours|highball/i.test(menu.name) ? "groups" : "one");
-    setPicked(menu.sections.filter((s) => !s.parent && !s.hidden).map((s) => s.id));
     // eslint-disable-next-line react-hooks/exhaustive-deps
   }, [menuId]);
 
   function add() {
     if (!menu) return;
-    const base = { kind: "toast" as const, active: false };
-    const made: Partial<MenuTab>[] = mode === "one"
-      ? [{ ...base, label: menu.name, live: { sources: [menu.id], display, showPrices: !menu.prices_withheld } }]
-      : tops.filter((s) => picked.includes(s.id)).map((s) => ({ ...base, label: s.name.replace(/\s+cocktails?$/i, "").trim() || s.name, live: { sources: [s.id], display, showPrices: !menu.prices_withheld } }));
-    onAdd(made);
+    onAdd([{ kind: "toast", active: false, label: menu.name.replace(/\s+/g, " "), live: { sources: [menu.id], onePage: mode === "one", showPrices: !menu.prices_withheld } }]);
     onClose();
   }
 
   return (
     <div className="fixed inset-0 z-50 bg-black/50 flex items-start justify-center p-4 overflow-y-auto">
       <div className="bg-white border border-gray-200 shadow-xl w-full max-w-lg p-6 rounded-sm my-8 space-y-4">
-        <h2 className="text-lg text-gray-800" style={{ fontFamily: "var(--font-display)" }}>Add sections from Toast</h2>
+        <h2 className="text-lg text-gray-800" style={{ fontFamily: "var(--font-display)" }}>Add a menu from Toast</h2>
         {res.loading && <p className="text-xs text-gray-400 flex items-center gap-2"><Loader2 size={12} className="animate-spin" /> Reading Toast…</p>}
         {res.error && <p className="text-xs text-red-600">{res.error}</p>}
         {feed && (
@@ -409,34 +412,16 @@ export function AddFromToast({ onAdd, onClose }: { onAdd: (made: Partial<MenuTab
             {menu && (
               <>
                 <div className="space-y-1">
-                  <label className="flex items-center gap-2 text-sm text-gray-700"><input type="radio" className="accent-[#C97D5A]" checked={mode === "groups"} onChange={() => setMode("groups")} /> One section for each Toast group</label>
-                  <label className="flex items-center gap-2 text-sm text-gray-700"><input type="radio" className="accent-[#C97D5A]" checked={mode === "one"} onChange={() => setMode("one")} /> The whole menu as one section, its groups inside</label>
+                  <label className="flex items-center gap-2 text-sm text-gray-700"><input type="radio" className="accent-[#C97D5A]" checked={mode === "groups"} onChange={() => setMode("groups")} /> A tab for each Toast group (subgroups as tabs inside)</label>
+                  <label className="flex items-center gap-2 text-sm text-gray-700"><input type="radio" className="accent-[#C97D5A]" checked={mode === "one"} onChange={() => setMode("one")} /> All groups on one page, tap to open (long lists like spirits)</label>
                 </div>
-                {mode === "groups" && (
-                  <div className="space-y-1">
-                    {tops.map((s) => (
-                      <label key={s.id} className="flex items-center gap-2 text-sm text-gray-700">
-                        <input type="checkbox" className="accent-[#C97D5A]" checked={picked.includes(s.id)} onChange={() => setPicked((p) => (p.includes(s.id) ? p.filter((x) => x !== s.id) : [...p, s.id]))} />
-                        {s.name} <span className="text-gray-400 text-xs">({s.items.length})</span>
-                        {s.hidden && <span className="text-[9px] tracking-widest uppercase text-amber-700">hidden in Toast</span>}
-                      </label>
-                    ))}
-                  </div>
-                )}
-                <div>
-                  <label className={label}>Show as</label>
-                  <select value={display} onChange={(e) => setDisplay(e.target.value as "list" | "cards")} className={input}>
-                    <option value="list">Text menu</option>
-                    <option value="cards">Photo cards</option>
-                  </select>
-                </div>
-                <p className="text-[11px] text-gray-500">New sections start hidden from guests so you can preview them. Prices start on{menu.prices_withheld ? " — except the spirits list, which never shows prices online" : ""}.</p>
+                <p className="text-[11px] text-gray-500">It starts hidden from guests so you can preview it. Prices start on{menu.prices_withheld ? " — except the spirits list, which never shows prices online" : ""}.</p>
               </>
             )}
           </>
         )}
         <div className="flex gap-2">
-          <button onClick={add} disabled={!menu || (mode === "groups" && !picked.length)} className="flex-1 py-2.5 bg-[#C97D5A] text-white text-xs tracking-widest uppercase hover:bg-[#b86d4a] disabled:opacity-50">Add</button>
+          <button onClick={add} disabled={!menu} className="flex-1 py-2.5 bg-[#C97D5A] text-white text-xs tracking-widest uppercase hover:bg-[#b86d4a] disabled:opacity-50">Add</button>
           <button onClick={onClose} className="px-5 py-2.5 border border-gray-200 text-gray-500 text-xs tracking-widest uppercase">Cancel</button>
         </div>
       </div>

@@ -1,7 +1,7 @@
 import type { Metadata } from "next";
 import { getMenuData } from "@/lib/menudata";
 import { getPageHeader } from "@/lib/pageheaders";
-import { buildMenuPage } from "@/lib/barmenu/page";
+import { buildMenuTree } from "@/lib/barmenu/page";
 import { cookies } from "next/headers";
 import { SESSION_COOKIE, getSession } from "@/lib/session";
 import MenuPageClient from "./MenuPageClient";
@@ -18,15 +18,15 @@ export default async function MenuPage({ searchParams }: { searchParams?: { prev
     getMenuData(),
     getPageHeader("menu"),
   ]);
-  // Admin preview: /menu?preview=1 also shows chapters switched off (marked PREVIEW), and &at=2026-12-07 shows the menu
+  // Admin preview: /menu?preview=1 also shows rows switched off, and &at=2026-12-07 shows the menu
   // as guests will see it on that day (coming soon launched, replaced chapters gone). Guests never get either.
   const admin = searchParams?.preview ? await getSession(cookies().get(SESSION_COOKIE)?.value) : null;
   let tabsIn = saved.tabs;
   let now = new Date();
   if (admin) {
-    tabsIn = saved.tabs.map((t) => (t.active ? t : { ...t, active: true, label: `${t.label} (preview)` }));
+    tabsIn = saved.tabs.map((t) => (t.active ? t : { ...t, active: true }));
     if (searchParams?.at && /^\d{4}-\d{2}-\d{2}$/.test(searchParams.at)) now = new Date(`${searchParams.at}T18:00:00Z`);
   }
-  const { tabs, items } = await buildMenuPage(tabsIn, saved.items, now);
-  return <MenuPageClient initialTabs={tabs} initialItems={items} header={header} />;
+  const { categories, items } = await buildMenuTree(tabsIn, saved.items, now);
+  return <MenuPageClient categories={categories} initialItems={items} header={header} />;
 }

@@ -8,25 +8,53 @@ import MenuMobileSwipe from "@/components/ui/MenuMobileSwipe";
 import MenuListView from "@/components/ui/MenuListView";
 import FavoritesPanel from "@/components/ui/FavoritesPanel";
 import { getFavorites, toggleFavorite, setFavorites } from "@/lib/favorites";
-import type { MenuTab, MenuItem, PageHeaderData } from "@/types";
+import type { MenuCategory, MenuItem, PageHeaderData } from "@/types";
+import clsx from "clsx";
 import { resolveTheme } from "@/lib/themes";
 import type { ThemeName } from "@/lib/themes";
 
 interface Props {
-  initialTabs: MenuTab[];
+  categories: MenuCategory[];
   initialItems: MenuItem[];
   header: PageHeaderData;
 }
 
-export default function MenuPageClient({ initialTabs, initialItems, header }: Props) {
+/** A row of tabs (main categories or a category's sections). */
+function LevelBar({ options, activeId, onPick, textColor, big }: { options: { id: string; label: string; soon?: boolean }[]; activeId: string; onPick: (id: string) => void; textColor: string; big?: boolean }) {
+  return (
+    <div className={clsx("tab-bar-scroll flex gap-0 px-3 [&>*:first-child]:ml-auto [&>*:last-child]:mr-auto", big ? "py-1" : "py-0.5")}>
+      {options.map((o) => (
+        <button
+          key={o.id}
+          ref={(el) => { if (el && activeId === o.id) el.scrollIntoView({ block: "nearest", inline: "center", behavior: "smooth" }); }}
+          onClick={() => onPick(o.id)}
+          className={clsx(
+            "whitespace-nowrap uppercase transition-all duration-200 border-b-2",
+            big ? "px-3 md:px-5 py-1.5 tracking-[0.18em] text-[13px] md:text-base" : "px-3 py-2 text-[11px] tracking-widest",
+            activeId === o.id ? "border-[#C97D5A]" : "border-transparent opacity-60 hover:opacity-90"
+          )}
+          style={{ color: activeId === o.id ? "#C97D5A" : textColor, fontFamily: big ? "var(--font-display)" : undefined }}
+        >
+          {o.label}
+          {o.soon && <span className="ml-1.5 align-top text-[8px] tracking-[0.15em] px-1 py-px rounded-sm" style={{ backgroundColor: "#C97D5A", color: "#fff" }}>SOON</span>}
+        </button>
+      ))}
+    </div>
+  );
+}
+
+export default function MenuPageClient({ categories, initialItems, header }: Props) {
   const themeName: ThemeName = header.theme ?? "terracotta";
   const theme = resolveTheme(header);
 
-  const activeTabs = initialTabs
-    .filter((t) => t.active)
-    .sort((a, b) => a.order - b.order);
-
-  const activeItems = initialItems.filter((item) => item.active);
+  const [catId, setCatId] = useState(categories[0]?.id ?? "");
+  const cat = categories.find((c) => c.id === catId) ?? categories[0];
+  const [secByCat, setSecByCat] = useState<Record<string, string>>({});
+  const section = cat ? cat.sections.find((s) => s.id === secByCat[cat.id]) ?? cat.sections[0] : undefined;
+  const activeTabs = section ? section.tabs : [];
+  const tabIds = new Set(activeTabs.map((t) => t.id));
+  const activeItems = initialItems.filter((item) => item.active && tabIds.has(item.tabId));
+  const allItems = initialItems.filter((item) => item.active);
 
   const [favorites, setFavoritesState] = useState<string[]>([]);
   const [showFavorites, setShowFavorites] = useState(false);
@@ -56,29 +84,28 @@ export default function MenuPageClient({ initialTabs, initialItems, header }: Pr
         className="menu-viewport overflow-hidden flex flex-col"
         style={{ color: theme.text }}
       >
-        {/* Compact page header — desktop only, hidden on mobile to maximise swipe card height */}
-        <header className="shrink-0 text-center px-6 pt-5 pb-3 hidden md:block">
-          {header.title && (
-            <h1
-              className="tracking-widest uppercase mb-1"
-              style={{
-                fontFamily: "var(--font-display)",
-                color: theme.text,
-                fontSize: `clamp(1.5rem, 5vw, ${header.titleSize}px)`,
-              }}
-            >
-              {header.title}
+        {/* Main categories (Toast's menus): Cocktails · Highballs & Free Spirited · Beer, Wine & Cider · Spirits */}
+        <header className="shrink-0 text-center pt-3 md:pt-5 pb-1">
+          {categories.length > 1 ? (
+            <LevelBar big options={categories.map((c) => ({ id: c.id, label: c.label }))} activeId={cat?.id ?? ""} onPick={setCatId} textColor={theme.text} />
+          ) : header.title ? (
+            <h1 className="tracking-widest uppercase mb-1" style={{ fontFamily: "var(--font-display)", color: theme.text, fontSize: `clamp(1.5rem, 5vw, ${header.titleSize}px)` }}>
+              {cat?.label ?? header.title}
             </h1>
+          ) : null}
+          {cat && cat.sections.length > 1 && (
+            <div className="mt-1" style={{ background: "rgba(0,0,0,0.18)" }}>
+              <LevelBar
+                options={cat.sections.map((s) => ({ id: s.id, label: s.label, soon: !!s.comingSoon }))}
+                activeId={section?.id ?? ""}
+                onPick={(id) => setSecByCat((p) => ({ ...p, [cat.id]: id }))}
+                textColor={theme.text}
+              />
+            </div>
           )}
-          {header.subtitle && (
-            <p
-              className="tracking-widest uppercase opacity-60 mt-0.5"
-              style={{ fontSize: `${header.subtitleSize ?? 13}px` }}
-            >
-              {header.subtitle}
-            </p>
+          {section?.comingSoon && (
+            <p className="pt-1 text-[11px] tracking-[0.25em] uppercase" style={{ color: "#C97D5A" }}>Sneak peek · {section.comingSoon.long}</p>
           )}
-          <div className="w-12 h-px mx-auto mt-3" style={{ backgroundColor: theme.muted }} />
         </header>
 
         {/* Content area — fills remaining height */}
@@ -86,6 +113,7 @@ export default function MenuPageClient({ initialTabs, initialItems, header }: Pr
           {/* Desktop grid — hidden on mobile */}
           <div className="hidden md:block h-full">
             <MenuTileGrid
+              key={section?.id}
               items={activeItems}
               tabs={activeTabs}
               textColor={theme.text}
@@ -100,6 +128,7 @@ export default function MenuPageClient({ initialTabs, initialItems, header }: Pr
           <div className="md:hidden h-full">
             {mobileViewMode === "swipe" ? (
               <MenuMobileSwipe
+                key={section?.id}
                 items={activeItems}
                 tabs={activeTabs}
                 textColor={theme.text}
@@ -112,6 +141,7 @@ export default function MenuPageClient({ initialTabs, initialItems, header }: Pr
               />
             ) : (
               <MenuListView
+                key={section?.id}
                 items={activeItems}
                 tabs={activeTabs}
                 textColor={theme.text}
@@ -144,7 +174,7 @@ export default function MenuPageClient({ initialTabs, initialItems, header }: Pr
       {/* Favorites panel */}
       {showFavorites && (
         <FavoritesPanel
-          allItems={activeItems}
+          allItems={allItems}
           favorites={favorites}
           onToggleFavorite={handleToggleFavorite}
           onClearAll={handleClearFavorites}

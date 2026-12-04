@@ -289,7 +289,7 @@ export default function MenuMobileSwipe({
   return (
     <div className="h-full flex flex-col">
       {/* Tab bar */}
-      <TabBar tabs={tabs} activeTabId={pdfTabId ?? activeTabId} onTabClick={handleTabClick} textColor={textColor} />
+      {tabs.length > 1 && <TabBar tabs={tabs} activeTabId={pdfTabId ?? activeTabId} onTabClick={handleTabClick} textColor={textColor} />}
 
       {pdfTab ? (
         <>

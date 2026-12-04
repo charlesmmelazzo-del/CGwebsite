@@ -81,7 +81,7 @@ export function sourcedSections(cfg: BarTabConfig | null | undefined, feed: BarF
     const menu = feed.menus.find((m) => m.id === src);
     const list = menu ? menu.sections.map((s) => ({ section: s, menu })) : bySection.has(src) ? [bySection.get(src)!] : [];
     // A section brings its own subsections (Toast subgroups) along with it.
-    if (!menu && bySection.has(src)) bySection.get(src)!.menu.sections.filter((s) => s.parent === src).forEach((s) => list.push({ section: s, menu: bySection.get(src)!.menu }));
+    if (!menu && bySection.has(src) && !cfg?.exact) bySection.get(src)!.menu.sections.filter((s) => s.parent === src).forEach((s) => list.push({ section: s, menu: bySection.get(src)!.menu }));
     for (const x of list) if (!taken.has(x.section.id)) { taken.add(x.section.id); out.push(x); }
   }
   return out;

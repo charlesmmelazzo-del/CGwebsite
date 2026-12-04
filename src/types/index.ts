@@ -201,6 +201,18 @@ export interface BarTabConfig {
   pick?: number[];
   /** Bible cocktail ids left off this chapter. */
   hiddenCocktails?: number[];
+  // ── Levels (Toast's own layout) ──
+  /** A Toast-menu row is a main category (Cocktails, Beer, Wine & Cider…): its groups become tabs, their subgroups
+   *  tabs inside. onePage: every group on one page, tap to open (the spirits list) instead of a tab each. */
+  onePage?: boolean;
+  /** Internal: a source section brings only itself, not its subgroups. */
+  exact?: boolean;
+  /** A sneak peek (coming-soon menu) shows as a tab inside this category row. */
+  parentId?: string;
+  /** Once a sneak peek launches, the category's groups whose name contains this disappear ("Fall Seasonal"). */
+  replacesName?: string;
+  /** A sneak peek from the Bible: its tabs, each from Bible chapters (cocktails picked in the printed menu's order). */
+  subs?: { label: string; chapterIds: number[]; pick?: number[] }[];
   // ── "toast" sections ──
   /** "cards": photo cards (seasonal cocktails, words from the Bible); "list": a text menu (default). */
   display?: "cards" | "list";
@@ -221,6 +233,10 @@ export interface BarTabConfig {
   hiddenSections?: string[];
   hiddenItems?: string[];
 }
+
+/** The /menu page's three levels, mirroring Toast: a menu (category), its groups (sections), their subgroups (tabs). */
+export interface MenuCategory { id: string; label: string; sections: MenuSection[] }
+export interface MenuSection { id: string; label: string; comingSoon?: { launchAt: string; short: string; long: string }; tabs: MenuTab[] }
 
 export interface BarItem { id: string; name: string; description: string; price: string; out: boolean; imageUrl?: string; /** A cocktail shown as text until its section has photos: tap for its printed-menu details. */ detail?: MenuItem }
 export interface BarSection { id: string; heading: string; note: string; sub: boolean; items: BarItem[] }
