@@ -15,7 +15,7 @@
 // See docs/giving-tree-spec.md; the look lives in givingTree/theme.tsx and
 // every word in lib/givingTree/copy.ts.
 
-import { useCallback, useEffect, useMemo, useRef, useState } from "react";
+import { useCallback, useEffect, useLayoutEffect, useMemo, useRef, useState } from "react";
 import type { PopupTemplateProps } from "@/lib/popup/types";
 import { COPY } from "@/lib/givingTree/copy";
 import type { OppType, PublicOpportunity, PublicStar, TreeState } from "@/lib/givingTree/types";
@@ -29,6 +29,7 @@ import Recipes from "../givingTree/Recipes";
 import { GivingTreeStyles } from "../givingTree/theme";
 import Tree, { ornamentRect } from "../givingTree/Tree";
 import { TypeIcon } from "../givingTree/icons";
+import HomeTree from "../givingTree/HomeTree";
 import ZoneList from "../givingTree/ZoneList";
 import { ZOOM_MS, useReducedMotion } from "../givingTree/motion";
 
@@ -57,6 +58,11 @@ export default function GivingTreeTemplate({ cocktails, recordInteraction, isSan
   const [extraStars, setExtraStars] = useState<PublicStar[]>([]);
   const [partnerFocus, setPartnerFocus] = useState<string | null>(null);
   const tree = useRef<PanZoomHandle>(null);
+  // "View the Giving Tree": where the home picture of the tree sat, so the
+  // tree view can grow out of exactly that spot.
+  const growFrom = useRef<DOMRect | null>(null);
+  const treeView = useRef<HTMLDivElement>(null);
+  const [growing, setGrowing] = useState(false);
   const reduced = useReducedMotion();
 
   const load = useCallback(async () => {
@@ -135,6 +141,43 @@ export default function GivingTreeTemplate({ cocktails, recordInteraction, isSan
     tree.current?.fit();
   }
 
+  function viewTree() {
+    const art = document.querySelector(".gt-home-tree [data-gt-tree-art]");
+    growFrom.current = !reduced && art ? art.getBoundingClientRect() : null;
+    setGrowing(!!growFrom.current);
+    go("tree");
+  }
+
+  // Grow the tree view out of the home picture: once the view has fitted the
+  // tree (two frames in), start it scaled and placed over where the picture
+  // was, and glide it to rest. The toolbar and key fade in around it.
+  useLayoutEffect(() => {
+    if (screen !== "tree" || !growing || !growFrom.current) return;
+    let raf = window.requestAnimationFrame(() => {
+      raf = window.requestAnimationFrame(() => {
+        const box = treeView.current;
+        const art = box?.querySelector("[data-gt-tree-art]");
+        const from = growFrom.current;
+        growFrom.current = null;
+        if (!box || !art || !from) return setGrowing(false);
+        const to = art.getBoundingClientRect();
+        const b = box.getBoundingClientRect();
+        const k = from.width / to.width;
+        const ox = to.left - b.left, oy = to.top - b.top;
+        const anim = box.animate(
+          [
+            { transformOrigin: `${ox}px ${oy}px`, transform: `translate(${from.left - to.left}px, ${from.top - to.top}px) scale(${k})` },
+            { transformOrigin: `${ox}px ${oy}px`, transform: "none" },
+          ],
+          { duration: 700, easing: "cubic-bezier(.22,.8,.24,1)" }
+        );
+        setGrowing(false);
+        anim.onfinish = () => box.style.removeProperty("transform");
+      });
+    });
+    return () => window.cancelAnimationFrame(raf);
+  }, [screen, growing]);
+
   function showWholeTree() {
     setZone(null);
     setTypeFilter(null);
@@ -203,13 +246,14 @@ export default function GivingTreeTemplate({ cocktails, recordInteraction, isSan
       <div className="relative flex-1 min-h-0">
         {screen === "home" && (
           <div className="gt-home">
-            {/* eslint-disable-next-line @next/next/no-img-element -- placeholder until the Christmas art is in */}
-            <img src="/images/logo/logo.svg" alt="Common Good" className="w-40 h-40 opacity-90" />
+            <h1 className="sr-only">{COPY.popupTitle}</h1>
+            {/* The Giving Tree itself, up top; the two ways in at the bottom. */}
+            <HomeTree opportunities={opps} ornaments={state.ornaments} />
             <div className="gt-home-actions">
               <button type="button" className="gt-btn gt-btn-primary" onClick={() => go("recipes")}>
                 {COPY.homeRecipes}
               </button>
-              <button type="button" className="gt-btn" onClick={() => go(closed ? "given" : "tree")}>
+              <button type="button" className="gt-btn" onClick={() => (closed ? go("given") : viewTree())}>
                 {closed ? COPY.homeGiven : COPY.homeTree}
               </button>
             </div>
@@ -242,11 +286,11 @@ export default function GivingTreeTemplate({ cocktails, recordInteraction, isSan
         )}
 
         {tab === "tree" && (
-          <div className="h-full flex flex-col">
+          <div className="gt-tree-tab h-full flex flex-col" data-growing={growing ? "true" : "false"}>
             <h1 className="sr-only">{COPY.treeTitle}</h1>
             {/* One row: home, a dropdown of the zones (the keyboard and
                 screen-reader way into each zone's list), and the zoom buttons. */}
-            <div className="px-3 py-2 flex items-center gap-2">
+            <div className="gt-chrome px-3 py-2 flex items-center gap-2">
               <button type="button" className="gt-btn gt-btn-small gt-btn-icon shrink-0" aria-label={COPY.home} onClick={() => go("home")}>
                 ←
               </button>
@@ -293,7 +337,7 @@ export default function GivingTreeTemplate({ cocktails, recordInteraction, isSan
               </div>
             )}
 
-            <div className="relative flex-1 min-h-0">
+            <div ref={treeView} className="gt-tree-view relative flex-1 min-h-0">
               <Tree ref={tree} opportunities={opps} ornaments={state.ornaments} zones={state.zones} orgFilter={orgFilter} typeFilter={typeFilter} onOpen={openOrnament} onZone={openZone} sheetOpen={zone !== null} />
               {opps.length === 0 && (
                 <div className="absolute inset-0 z-20 flex items-center justify-center p-6 bg-black/60">
@@ -310,7 +354,7 @@ export default function GivingTreeTemplate({ cocktails, recordInteraction, isSan
             </div>
             {/* The key: what each icon means, and a filter by kind of giving. */}
             {kinds.length > 0 && (
-              <div className="gt-legend px-3 py-2">
+              <div className="gt-chrome gt-legend px-3 py-2">
                 <p className="sr-only">{COPY.legendTitle}</p>
                 <div className="flex gap-2 overflow-x-auto" role="group" aria-label={COPY.legendTitle}>
                   {kinds.length > 1 && (
