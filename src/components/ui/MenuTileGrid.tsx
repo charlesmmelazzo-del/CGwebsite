@@ -1,6 +1,6 @@
 "use client";
 
-import { useState, useEffect, useMemo, useRef } from "react";
+import { useState, useMemo, useRef } from "react";
 import Image from "next/image";
 import { Heart } from "lucide-react";
 import type { MenuItem, MenuTab } from "@/types";
@@ -206,35 +206,11 @@ export default function MenuTileGrid({ items, tabs, textColor, mutedColor, bgCol
 
   const enlargedItem = enlargedId ? (items.find((i) => i.id === enlargedId) ?? null) : null;
 
-  // IntersectionObserver scoped to scroll container — active tab tracks scroll position
-  useEffect(() => {
-    if (sections.length <= 1) return;
-    const root = scrollContainerRef.current;
-    const observers: IntersectionObserver[] = [];
-    sections.forEach(({ tab }) => {
-      const el = document.getElementById(`section-${tab.id}`);
-      if (!el) return;
-      const obs = new IntersectionObserver(
-        ([entry]) => { if (entry.isIntersecting) setActiveTabId(tab.id); },
-        { root, rootMargin: "-10% 0px -70% 0px" }
-      );
-      obs.observe(el);
-      observers.push(obs);
-    });
-    return () => observers.forEach((o) => o.disconnect());
-  }, [sections]);
-
-  // Manual scroll — works correctly with the internal overflow-y-auto container
+  // Each tab is its own page: picking a tab shows only that section (no long list that runs from highballs into wine).
+  const shownId = sections.some((x) => x.tab.id === activeTabId) ? activeTabId : sections[0]?.tab.id ?? "";
   function scrollToSection(tabId: string) {
-    const el = document.getElementById(`section-${tabId}`);
-    const container = scrollContainerRef.current;
-    if (el && container) {
-      const containerTop = container.getBoundingClientRect().top;
-      const elTop = el.getBoundingClientRect().top;
-      const offset = elTop - containerTop + container.scrollTop;
-      container.scrollTo({ top: offset - 8, behavior: "smooth" });
-    }
     setActiveTabId(tabId);
+    scrollContainerRef.current?.scrollTo({ top: 0 });
   }
 
   if (!sections.length) {
@@ -251,7 +227,7 @@ export default function MenuTileGrid({ items, tabs, textColor, mutedColor, bgCol
       {sections.length > 1 && (
         <TabBar
           tabs={sections.map((s) => s.tab)}
-          activeTabId={activeTabId}
+          activeTabId={shownId}
           onTabClick={scrollToSection}
           textColor={textColor}
         />
@@ -260,7 +236,7 @@ export default function MenuTileGrid({ items, tabs, textColor, mutedColor, bgCol
       {/* Scrollable grid */}
       <div ref={scrollContainerRef} className="flex-1 overflow-y-auto">
         <div className="max-w-5xl mx-auto px-0 pb-8">
-          {sections.map(({ tab, items: tabItems }) => (
+          {sections.filter(({ tab }) => tab.id === shownId).map(({ tab, items: tabItems }) => (
             <div key={tab.id}>
               <SectionHeader
                 id={`section-${tab.id}`}
