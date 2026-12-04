@@ -2,6 +2,7 @@
 import assert from "node:assert/strict";
 import { composeBarTab, comingSoonOf, launchAtFromDate, dateOfLaunch, sanitizeFeed, scheduleTabs, priceText, photoLookup, toastCardItems } from "../compose";
 import { bibleItems, sanitizeChapters } from "../bible";
+import { buildTree } from "../tree";
 import type { MenuTab } from "@/types";
 
 let checks = 0;
@@ -184,6 +185,56 @@ test("a cocktail left off stays off", () => {
 test("pick: exactly these cocktails, in this order", () => {
   const items = bibleItems({ ...bt, live: { ...bt.live, pick: [103, 101] } }, chapters);
   assert.deepEqual(items.map((i) => i.title), ["Après Arteaga", "Pear Thee Well"]);
+});
+
+
+console.log("\nToast's layout on the website");
+const treeFeed = sanitizeFeed({ updated_at: null, menu_read_at: null, menus: [
+  { id: "m_aaaaaaaaaaaa", name: "Cocktails", prices_withheld: false, ordinal: 0, sections: [
+    { id: "s_0000000000a1", name: "Home For The Holidays", parent: null, ordinal: 0, items: [{ id: "i_0000000000a1", name: "Leaf Pile Lounger", description: "Gin", prices: [{ label: null, price: 15 }], ordinal: 0 }] },
+    { id: "s_0000000000a2", name: "Fall Seasonal Menu", parent: null, ordinal: 1, items: [] },
+    { id: "s_0000000000a3", name: "Refreshing", parent: "s_0000000000a2", ordinal: 2, items: [{ id: "i_0000000000a3", name: "Morel Support", description: "Pear", prices: [{ label: null, price: 15 }], ordinal: 0, card: { cocktail_id: 9, tag_line: "Grounded.", flavor: "", ingredients: "Pear Brandy", notable_notes: "", photo: "abcd1234" } }] },
+    { id: "s_0000000000a4", name: "Slow Sipping", parent: "s_0000000000a2", ordinal: 3, items: [{ id: "i_0000000000a4", name: "Basic Instinct", description: "Mezcal", prices: [{ label: null, price: 15 }], ordinal: 0 }] },
+    { id: "s_0000000000a5", name: "Greatest Hits Cocktails", parent: null, ordinal: 4, items: [{ id: "i_0000000000a5", name: "Sipping Scholar", description: "Bourbon", prices: [{ label: null, price: 16 }], ordinal: 0 }] },
+  ] },
+  { id: "m_cccccccccccc", name: "Spirits List", prices_withheld: true, ordinal: 1, sections: [
+    { id: "s_0000000000c1", name: "Bourbon", parent: null, ordinal: 0, items: [{ id: "i_0000000000c1", name: "Eagle Rare", description: "", prices: [], ordinal: 0 }] },
+    { id: "s_0000000000c2", name: "Rye", parent: null, ordinal: 1, items: [{ id: "i_0000000000c2", name: "Rittenhouse", description: "", prices: [], ordinal: 0 }] },
+  ] },
+] })!;
+const rowsT: MenuTab[] = [
+  { id: "cat", label: "Cocktails", order: 0, active: true, kind: "toast", live: { sources: ["m_aaaaaaaaaaaa"] } },
+  { id: "sp", label: "Spirits", order: 1, active: true, kind: "toast", live: { sources: ["m_cccccccccccc"], onePage: true, showPrices: false } },
+  { id: "peek", label: "Christmas Menu", order: 2, active: true, kind: "bible", launchAt: "2026-12-07T06:00:00.000Z", live: { parentId: "cat", replacesName: "Fall Seasonal", subs: [{ label: "Refreshing", chapterIds: [5, 6], pick: [101, 103] }] } },
+];
+test("Toast menus are the categories; groups are sections; subgroups are tabs inside", () => {
+  const { categories } = buildTree(rowsT, treeFeed, chapters, () => undefined, FRI);
+  assert.deepEqual(categories.map((c) => c.label), ["Cocktails", "Spirits"]);
+  const c = categories[0];
+  assert.deepEqual(c.sections.map((s) => s.label), ["Home For The Holidays", "Fall Seasonal Menu", "Greatest Hits", "Christmas Menu"]);
+  assert.deepEqual(c.sections[1].tabs.map((t) => t.label), ["Refreshing", "Slow Sipping"]);
+});
+test("a tab is photo cards only when every cocktail has a photo; otherwise text with tap-for-details", () => {
+  const { categories, items } = buildTree(rowsT, treeFeed, chapters, () => undefined, FRI);
+  const fall = categories[0].sections[1];
+  assert.equal(fall.tabs[0].kind, "cocktails");
+  assert.ok(items.some((i) => i.title === "Morel Support"));
+  assert.equal(fall.tabs[1].kind, "toast");
+  assert.equal(fall.tabs[1].bar!.sections[0].items[0].name, "Basic Instinct");
+});
+test("spirits: one page, every group inside, no prices", () => {
+  const { categories } = buildTree(rowsT, treeFeed, chapters, () => undefined, FRI);
+  const sp = categories[1];
+  assert.equal(sp.sections.length, 1);
+  assert.deepEqual(sp.sections[0].tabs[0].bar!.sections.map((s) => s.heading), ["Bourbon", "Rye"]);
+  assert.ok(sp.sections[0].tabs[0].bar!.sections.every((s) => s.items.every((i) => i.price === "")));
+});
+test("sneak peek: SOON before launch; on launch day it takes the Fall Seasonal Menu's place", () => {
+  const before = buildTree(rowsT, treeFeed, chapters, () => undefined, FRI).categories[0];
+  assert.equal(before.sections[3].comingSoon!.short, "Coming Monday");
+  const after = buildTree(rowsT, treeFeed, chapters, () => undefined, new Date("2026-12-07T12:00:00Z")).categories[0];
+  assert.deepEqual(after.sections.map((s) => s.label), ["Home For The Holidays", "Christmas Menu", "Greatest Hits"]);
+  assert.equal(after.sections[1].comingSoon, undefined);
 });
 
 console.log(`\n${checks} checks passed`);

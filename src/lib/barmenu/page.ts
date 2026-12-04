@@ -2,6 +2,7 @@ import "server-only";
 import type { MenuItem, MenuTab } from "@/types";
 import { composeBarTab, photoLookup, scheduleTabs, toastCardItems } from "./compose";
 import { bibleItems } from "./bible";
+import { buildTree } from "./tree";
 import { getBarFeed, getChapters } from "./feed";
 
 /**
@@ -51,4 +52,16 @@ export async function buildMenuPage(allTabs: MenuTab[], allItems: MenuItem[], no
     items.push(...ready);
   }
   return { tabs: shownTabs, items };
+}
+
+/** The /menu page as Toast lays it out (src/lib/barmenu/tree.ts): categories → sections → tabs. */
+export async function buildMenuTree(allTabs: MenuTab[], allItems: MenuItem[], now: Date = new Date()) {
+  const byName = photoLookup(allItems);
+  const rows = allTabs.filter((t) => t.active);
+  const chapterIds = rows.flatMap((t) => (t.live?.subs ?? []).flatMap((s) => s.chapterIds));
+  const [feed, chapters] = await Promise.all([
+    rows.some((t) => t.kind === "toast") ? getBarFeed() : Promise.resolve(null),
+    chapterIds.length ? getChapters(chapterIds) : Promise.resolve([]),
+  ]);
+  return buildTree(rows, feed, chapters, byName, now);
 }

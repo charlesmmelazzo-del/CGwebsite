@@ -172,12 +172,14 @@ export default function MenuListView({
   return (
     <div className="h-full flex flex-col">
       {/* Tab bar */}
+      {tabs.length > 1 && (
       <TabBar
         tabs={tabs}
         activeTabId={activeTabId}
         onTabClick={setActiveTabId}
         textColor={textColor}
       />
+      )}
 
       {/* Scrollable list */}
       <div className="flex-1 overflow-y-auto">
