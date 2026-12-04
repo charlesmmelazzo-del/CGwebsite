@@ -156,7 +156,9 @@ export async function saveOpp(b: Rec): Promise<void> {
   const orgs = await store.list("orgs");
   if (!orgs.some((o) => o.id === b.orgId)) throw new TreeError("Pick an organization.");
   const status = ["draft", "live", "closed"].includes(String(b.status)) ? (b.status as Opportunity["status"]) : "draft";
-  const spots = type === "cash" ? 1 : Math.max(1, Math.round(n(b.spots) ?? 1));
+  // 0 spots on a gift = an ongoing drive (no limit, nothing tracked; see rules.isOngoing).
+  const rawSpots = n(b.spots);
+  const spots = type === "cash" ? 1 : type === "gift" && rawSpots === 0 ? 0 : Math.max(1, Math.round(rawSpots ?? 1));
   const hoursMode = type === "volunteer" ? (b.hoursMode === "choose" ? "choose" : "fixed") : null;
   const fields: Partial<Opportunity> = {
     orgId: String(b.orgId),

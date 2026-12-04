@@ -10,6 +10,7 @@ import type { PublicOpportunity, PublicOrg, PublicStar } from "@/lib/givingTree/
 
 export interface ClaimSuccess {
   code: string;
+  ongoing: boolean;
   type: PublicOpportunity["type"];
   orgName: string;
   giveUrl: string | null;
@@ -213,6 +214,7 @@ export default function ClaimForm({
         <div className="gt-small rounded-lg bg-black/5 p-3 space-y-1">
           <p className="font-semibold">{COPY.giftDropoffTitle}</p>
           {o.dropoff && <p>{o.dropoff}</p>}
+          {o.ongoing && <p>{COPY.ongoingDropoffNote}</p>}
           {o.dueIfClaimedNow && <p>{COPY.giftDue(longDate(o.dueIfClaimedNow))}</p>}
           {o.deadline && <p>{COPY.giftOrgDeadline(longDate(o.deadline))}</p>}
         </div>
@@ -238,7 +240,7 @@ export default function ClaimForm({
         </div>
       )}
 
-      <p className="gt-small italic">{COPY.trustLine}</p>
+      <p className="gt-small italic">{o.ongoing ? COPY.ongoingTrust : COPY.trustLine}</p>
       {error && (
         <p className="gt-error" role="alert">
           {error}
@@ -247,7 +249,7 @@ export default function ClaimForm({
       <button type="submit" className="gt-btn gt-btn-primary w-full" disabled={busy}>
         {busy ? COPY.sending : COPY.confirm}
       </button>
-      <p className="gt-small gt-muted text-center">{COPY.manageQuestions(contactEmail)}</p>
+      <p className="gt-small gt-muted text-center">{o.ongoing ? COPY.contactQuestions(contactEmail) : COPY.manageQuestions(contactEmail)}</p>
     </form>
   );
 }

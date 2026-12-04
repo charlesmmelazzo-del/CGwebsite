@@ -83,6 +83,14 @@ export const COPY = {
     if (days <= 0) return `Last day ${what}`;
     return `${days} day${days === 1 ? "" : "s"} left ${what}`;
   },
+  // Ongoing drives (no limit, nothing tracked)
+  ongoingLine: "No limit: bring as many as you can.",
+  ongoingCount: (n: number) => (n === 0 ? "Be the first to hang one" : `${n} hung so far`),
+  ongoingDropoffNote: "No code or tag needed. Just hand it to any of our staff and we'll take it from there.",
+  ongoingSuccess: "Thank you! Bring it by whenever you can. A fresh ornament is already back on the tree for the next neighbor, and you're welcome to hang another.",
+  ongoingTrust: "We're taking you at your word, because that's what neighbors do.",
+  ongoingEmailSent: "We've emailed you a copy with the drop-off details.",
+  contactQuestions: (email: string) => `Questions? Email ${email}.`,
   hoursFixed: (h: number) => hoursLabel(h),
   hoursChoose: (min: number, max: number) => `${min} to ${max} hours, you choose`,
   from: "From",

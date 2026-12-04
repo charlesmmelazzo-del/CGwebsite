@@ -1,5 +1,6 @@
 import type { Metadata } from "next";
 import ManagePanel from "@/components/popup/givingTree/ManagePanel";
+import { isOngoing } from "@/lib/givingTree/rules";
 import { GivingTreeStyles } from "@/components/popup/givingTree/theme";
 import { COPY } from "@/lib/givingTree/copy";
 import { findByToken, sweepQuietly } from "@/lib/givingTree/service";
@@ -43,7 +44,7 @@ export default async function ManagePage({ params, searchParams }: { params: { t
             amount: found.pledge.amount,
             hours: found.pledge.hours ?? found.opp.hoursFixed,
           }}
-          opp={{ type: found.opp.type, title: found.opp.title, giveUrl: found.opp.giveUrl, dropoff: found.opp.dropoffInstructions || found.data.settings.defaultDropoff }}
+          opp={{ ongoing: isOngoing(found.opp), type: found.opp.type, title: found.opp.title, giveUrl: found.opp.giveUrl, dropoff: found.opp.dropoffInstructions || found.data.settings.defaultDropoff }}
           orgName={found.org.name}
           contactEmail={found.data.settings.contactEmail}
         />

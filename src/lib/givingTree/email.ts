@@ -13,7 +13,7 @@ import { Resend } from "resend";
 import { getNotificationRecipients } from "@/lib/email";
 import { COPY, EMAIL_COPY } from "./copy";
 import { longDate, time12 } from "./format";
-import { hoursLabel, money } from "./rules";
+import { hoursLabel, isOngoing, money } from "./rules";
 import type { Opportunity, Org, Pledge, Settings } from "./types";
 
 const FROM = `${EMAIL_COPY.senderName} <forms@commongoodcocktailhouse.com>`;
@@ -91,6 +91,17 @@ export async function sendConfirmation(p: Pledge, o: Opportunity, org: Org, ctx:
   const link = manageUrl(ctx.origin, p.manageToken);
   const s = ctx.settings;
   const blocks: Block[] = [{ kind: "p", text: `Hi ${p.name},` }];
+
+  if (isOngoing(o)) {
+    // A standing drive: nothing to track, so no code and no "change your plans" link.
+    blocks.push({ kind: "p", text: `Thank you for hanging an ornament for ${org.name}. You're bringing: ${o.title}${o.description ? `. ${o.description}` : ""}` });
+    blocks.push({ kind: "strong", text: o.dropoffInstructions || s.defaultDropoff });
+    blocks.push({ kind: "p", text: COPY.ongoingDropoffNote });
+    blocks.push({ kind: "p", text: "There's no limit and no deadline beyond the season, so bring as many as you can, whenever you can." });
+    blocks.push({ kind: "p", text: EMAIL_COPY.signoff });
+    blocks.push({ kind: "small", text: COPY.contactQuestions(s.contactEmail) });
+    return send(p.email, EMAIL_COPY.confirmSubject.gift(o.title), blocks, { test: ctx.test, replyTo: s.contactEmail });
+  }
 
   if (o.type === "gift") {
     blocks.push({ kind: "strong", text: COPY.giftCodeFirst(p.code) });

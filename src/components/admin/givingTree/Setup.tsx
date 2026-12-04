@@ -196,7 +196,16 @@ function OppEditor({ initial, s, act, onDone }: { initial: Partial<AdminOpp>; s:
         </Field>
         <Field label="Deadline (optional)"><Text type="date" value={o.deadline} onChange={(v) => set("deadline", v || null)} /></Field>
       </div>
-      {type !== "cash" && <Field label="Spots (how many people can claim it)"><Text inputMode="numeric" value={o.spots ?? 1} onChange={(v) => set("spots", v)} /></Field>}
+      {type === "gift" && (
+        <label className="flex items-start gap-2 text-sm">
+          <input type="checkbox" className="mt-1" checked={Number(o.spots) === 0} onChange={(e) => set("spots", e.target.checked ? 0 : 1)} />
+          <span>
+            Ongoing drive: no limit
+            <span className="block text-[12px] text-gray-500">Anyone can claim it, as often as they like. No code, tag, due date or reminders; a fresh ornament goes back up after every pledge.</span>
+          </span>
+        </label>
+      )}
+      {type !== "cash" && !(type === "gift" && Number(o.spots) === 0) && <Field label="Spots (how many people can claim it)"><Text inputMode="numeric" value={o.spots ?? 1} onChange={(v) => set("spots", v)} /></Field>}
 
       {type === "volunteer" && (
         <>
@@ -302,7 +311,7 @@ export function OppsSection({ s, act }: { s: Snapshot; act: Act }) {
             </div>
             <p className="text-[12px] text-gray-500">
               {o.orgName}
-              {o.type !== "cash" ? ` · ${o.taken} of ${o.spots} claimed` : ` · ${o.meterLabel} $${o.meterValue ?? 0} of $${o.goalAmount ?? 0}`}
+              {o.type === "gift" && o.spots === 0 ? ` · ongoing drive · ${o.taken} pledged` : o.type !== "cash" ? ` · ${o.taken} of ${o.spots} claimed` : ` · ${o.meterLabel} $${o.meterValue ?? 0} of $${o.goalAmount ?? 0}`}
               {` · takes claims through ${o.lastDay}`}
               {o.treeX != null ? " · placed by hand" : ""}
             </p>
@@ -330,7 +339,7 @@ export function ManualSection({ s, act }: { s: Snapshot; act: Act }) {
   const [msg, setMsg] = useState<string | null>(null);
   const [err, setErr] = useState<string | null>(null);
   const opp = s.opps.find((o) => o.id === oppId);
-  const choices = s.opps.filter((o) => o.status !== "draft" && (o.type === "cash" || (o.left ?? 0) > 0));
+  const choices = s.opps.filter((o) => o.status !== "draft" && (o.type === "cash" || (o.type === "gift" && o.spots === 0) || (o.left ?? 0) > 0));
 
   async function save() {
     setErr(null);

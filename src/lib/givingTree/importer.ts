@@ -152,7 +152,9 @@ export function validateImport(raw: unknown, opts: { forceDemo?: boolean; knownO
     const spotsRaw = r.spots == null ? 1 : r.spots;
     let spots = 1;
     if (type !== "cash") {
-      if (typeof spotsRaw !== "number" || !Number.isInteger(spotsRaw) || spotsRaw < 1) err("spots", "must be a whole number of at least 1.");
+      // A gift with 0 spots is an ongoing drive (no limit).
+      const min = type === "gift" ? 0 : 1;
+      if (typeof spotsRaw !== "number" || !Number.isInteger(spotsRaw) || spotsRaw < min) err("spots", `must be a whole number of at least ${min}.`);
       else spots = spotsRaw;
     }
 

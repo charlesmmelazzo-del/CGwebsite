@@ -29,6 +29,18 @@ export function isCode(v: string): boolean {
   return v.length === CODE_LENGTH && v.split("").every((c) => CODE_ALPHABET.includes(c));
 }
 
+// ─── Ongoing drives ──────────────────────────────────────────────────────────
+
+/**
+ * A standing gift drive (stored as a gift with 0 spots): no limit on how many
+ * people can take it, and nothing is tracked after the pledge. No code, no
+ * due date, no reminders, no auto-release: each pledge is taken on trust and a
+ * fresh ornament goes straight back up on the tree.
+ */
+export function isOngoing(o: Pick<Opportunity, "type" | "spots">): boolean {
+  return o.type === "gift" && o.spots === 0;
+}
+
 // ─── Counting (3.2, 5.1, 5.2) ────────────────────────────────────────────────
 
 /** Holds a spot on the tree. A released or denied pledge gives its spot back. */
@@ -47,7 +59,7 @@ export function isPublicStar(p: Pledge): boolean {
 }
 
 export function spotsLeft(opp: Opportunity, pledges: Pledge[]): number {
-  if (opp.type === "cash") return Number.POSITIVE_INFINITY;
+  if (opp.type === "cash" || isOngoing(opp)) return Number.POSITIVE_INFINITY;
   const taken = pledges.filter((p) => p.opportunityId === opp.id && takesSpot(p)).length;
   return Math.max(0, (opp.spots || 1) - taken);
 }
@@ -171,7 +183,7 @@ export type SweepAction =
  * reminders or auto-release.
  */
 export function sweepAction(p: Pledge, opp: Opportunity, s: Settings, now: number): SweepAction | null {
-  if (opp.type !== "gift") return null;
+  if (opp.type !== "gift" || isOngoing(opp)) return null;
   if (p.status !== "pledged" || p.hold === "denied") return null;
 
   // The opportunity has closed at its deadline / the season end: anything not
@@ -202,7 +214,7 @@ export function sweepAction(p: Pledge, opp: Opportunity, s: Settings, now: numbe
 
 /** Overdue and answered "still on it" (or took more time): Mike decides. */
 export function isOverdueForReview(p: Pledge, opp: Opportunity | undefined, now: number): boolean {
-  if (!opp || opp.type !== "gift" || p.status !== "pledged" || !p.dueDate) return false;
+  if (!opp || opp.type !== "gift" || isOngoing(opp) || p.status !== "pledged" || !p.dueDate) return false;
   return p.guestResponse != null && now >= endOfDay(p.dueDate);
 }
 
@@ -216,9 +228,11 @@ export function capReached(
   s: Settings,
   now: number
 ): boolean {
-  const mine = pledges.filter(
-    (p) => p.email && p.email.trim().toLowerCase() === email.trim().toLowerCase() && oppById.get(p.opportunityId)?.type === type
-  );
+  // Ongoing drives never count toward the cap: bring as many as you like.
+  const mine = pledges.filter((p) => {
+    const o = oppById.get(p.opportunityId);
+    return p.email && p.email.trim().toLowerCase() === email.trim().toLowerCase() && o?.type === type && !isOngoing(o);
+  });
   if (type === "gift") return mine.filter((p) => p.status === "pledged").length >= s.capOpenGift;
   if (type === "volunteer") return mine.filter((p) => p.status === "pledged").length >= s.capOpenVolunteer;
   const today = centralDate(now);
