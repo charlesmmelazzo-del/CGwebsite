@@ -7,7 +7,7 @@ import { readFileSync } from "node:fs";
 import { join } from "node:path";
 import {
   acceptsClaims, capReached, CODE_ALPHABET, counters, dueDateFor, extendedDueDate, isCode, isCounted,
-  isPublicStar, lastClaimDay, makeCode, meter, releaseAtFor, reminderAtFor, spotsLeft, sweepAction,
+  isOngoing, isOverdueForReview, isPublicStar, lastClaimDay, makeCode, meter, releaseAtFor, reminderAtFor, spotsLeft, sweepAction,
 } from "../rules";
 import { addDays, centralDate, centralInstant, endOfDay } from "../time";
 import { DEFAULT_SETTINGS, type Opportunity, type Pledge, type Settings } from "../types";
@@ -348,6 +348,41 @@ test("stars never overlap, even at 600", () => {
   for (let i = 0; i < pts.length; i++)
     for (let j = i + 1; j < pts.length; j++) min = Math.min(min, Math.hypot(pts[i].x - pts[j].x, pts[i].y - pts[j].y));
   assert.ok(min > 3, `closest stars ${min}`);
+});
+
+// ─── Ongoing drives (gift with 0 spots) ──────────────────────────────────────
+
+test("an ongoing drive never runs out and is never swept", () => {
+  const o = opp({ spots: 0 });
+  assert.ok(isOngoing(o));
+  assert.ok(!isOngoing(opp({ spots: 0, type: "volunteer" })));
+  const many = Array.from({ length: 50 }, (_, i) => pledge({ id: `p${i}` }));
+  assert.equal(spotsLeft(o, many), Number.POSITIVE_INFINITY);
+  assert.ok(acceptsClaims(o, many, S, at("2026-12-10")));
+  assert.equal(acceptsClaims(o, many, S, at("2027-01-01")), false);
+  // No due date: nothing to remind, release or close out, even long past the season.
+  assert.equal(sweepAction(pledge(), o, S, at("2027-02-01")), null);
+  assert.equal(isOverdueForReview(pledge({ guestResponse: "still_on_it", dueDate: "2026-12-02" }), o, at("2026-12-20")), false);
+});
+test("ongoing pledges don't count toward the gift cap", () => {
+  const o = opp({ spots: 0 });
+  const other = opp({ id: "o2" });
+  const byId = new Map([[o.id, o], [other.id, other]]);
+  const mine = Array.from({ length: 10 }, (_, i) => pledge({ id: `p${i}` }));
+  assert.equal(capReached("ann@example.com", "gift", mine, byId, S, at("2026-12-10")), false);
+});
+test("ongoing pledges count as gifts promised", () => {
+  const o = opp({ spots: 0 });
+  const c = counters([pledge({ id: "a" }), pledge({ id: "b", email: "bo@example.com" })], new Map([[o.id, o]]));
+  assert.equal(c.giftsPromised, 2);
+  assert.equal(c.neighbors, 2);
+});
+test("the importer accepts 0 spots only on a gift", () => {
+  const base = { organizations: [{ slug: "x", name: "X" }] };
+  const ok = validateImport({ ...base, opportunities: [{ org: "x", type: "gift", title: "Diapers", spots: 0 }] }, {});
+  assert.ok(ok.errors.length === 0, JSON.stringify(ok.errors));
+  const bad = validateImport({ ...base, opportunities: [{ org: "x", type: "volunteer", title: "Shift", spots: 0, hours_mode: "fixed", hours_fixed: 2 }] }, {});
+  assert.ok(bad.errors.some((e) => /spots/.test(JSON.stringify(e))));
 });
 
 console.log(`✓ giving tree: ${checks} checks passed`);

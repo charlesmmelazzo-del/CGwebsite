@@ -26,15 +26,20 @@ export function zoneRect(zone: OppType) {
   return { x: (TREE.centerX - half) * UNIT, y: z.y0 * UNIT, w: half * 2 * UNIT, h: (z.y1 - z.y0) * UNIT };
 }
 
+/** How many looks an ongoing drive's ornament cycles through (see theme.tsx). */
+export const ORNAMENT_VARIANTS = 6;
+
 export function Ornament({ o, size, dim, onOpen }: { o: PublicOpportunity; size: number; dim: boolean; onOpen: () => void }) {
   const px = size * UNIT;
-  const showSpots = o.type !== "cash" && o.spots > 1;
+  const showSpots = o.type !== "cash" && !o.ongoing && o.spots > 1;
   const pct = o.type === "cash" && o.goalAmount ? Math.min(100, ((o.meterValue ?? 0) / o.goalAmount) * 100) : 0;
   return (
     <button
       type="button"
       className="gt-ornament"
       data-zone={o.zone}
+      // An ongoing drive gets a new look after every pledge: a fresh ornament on the tree.
+      data-variant={o.ongoing ? o.given % ORNAMENT_VARIANTS : undefined}
       data-dim={dim ? "true" : "false"}
       tabIndex={-1}
       aria-hidden="true"
@@ -86,7 +91,8 @@ export default forwardRef<PanZoomHandle, {
             />
           </svg>
           {opportunities.map((o) => (
-            <Ornament key={o.id} o={o} size={o.size} dim={!!orgFilter && o.orgId !== orgFilter} onOpen={() => onOpen(o)} />
+            // Keyed by its count too, so a fresh ongoing ornament hangs itself in.
+            <Ornament key={o.ongoing ? `${o.id}:${o.given}` : o.id} o={o} size={o.size} dim={!!orgFilter && o.orgId !== orgFilter} onOpen={() => onOpen(o)} />
           ))}
           {/* Zone labels: readable when zoomed out, out of the way when zoomed in. */}
           {scale < 1.4 &&

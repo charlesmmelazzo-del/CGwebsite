@@ -113,7 +113,9 @@ export default function OrnamentCard({
               <ul className="mt-3 space-y-1 gt-small">
                 {when && <li>{when}</li>}
                 {hours && <li>{hours}</li>}
-                {o.type !== "cash" && o.spots > 1 && <li>{COPY.spotsLeft(o.spotsLeft, o.spots)}</li>}
+                {o.ongoing && <li className="font-semibold">{COPY.ongoingLine}</li>}
+                {o.ongoing && <li>{COPY.ongoingCount(o.given)}</li>}
+                {o.type !== "cash" && !o.ongoing && o.spots > 1 && <li>{COPY.spotsLeft(o.spotsLeft, o.spots)}</li>}
                 {days != null && days >= 0 && <li className="font-semibold">{COPY.countdown(days, o.type)}</li>}
               </ul>
               {o.type === "cash" && (

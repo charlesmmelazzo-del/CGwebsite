@@ -49,7 +49,7 @@ export default function ZoneList({
                   <span className="block font-semibold">{o.title}</span>
                   <span className="block gt-small gt-muted">
                     {orgs.get(o.orgId)?.name}
-                    {o.type !== "cash" && o.spots > 1 ? ` · ${COPY.spotsLeft(o.spotsLeft, o.spots)}` : ""}
+                    {o.ongoing ? ` · ${COPY.ongoingCount(o.given)}` : o.type !== "cash" && o.spots > 1 ? ` · ${COPY.spotsLeft(o.spotsLeft, o.spots)}` : ""}
                     {o.type === "cash" && o.meterValue != null ? ` · ${money(o.meterValue)}${o.goalAmount ? ` of ${money(o.goalAmount)}` : ""}` : ""}
                   </span>
                 </span>

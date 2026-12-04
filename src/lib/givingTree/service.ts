@@ -8,7 +8,7 @@ import { notifyAdminRelease, sendConfirmation, sendReleaseThanks, sendReminder, 
 import { pledgeNeedsModeration } from "./filter";
 import { placeOrnaments, starPosition } from "./layout";
 import {
-  acceptsClaims, capReached, counters, dueDateFor, extendedDueDate, isPublicStar, makeCode, meter, reminderAtFor,
+  acceptsClaims, capReached, counters, dueDateFor, extendedDueDate, isOngoing, isPublicStar, makeCode, meter, reminderAtFor,
   spotsLeft, sweepAction, takesSpot,
 } from "./rules";
 import * as store from "./store";
@@ -99,6 +99,7 @@ export function buildState(all: Data, mode: TreeMode, now = Date.now()): TreeSta
             const pos = positions.get(o.id)!;
             const m = o.type === "cash" ? meter(o, d.pledges) : null;
             const left = spotsLeft(o, d.pledges);
+            const ongoing = isOngoing(o);
             return {
               id: o.id,
               orgId: o.orgId,
@@ -110,6 +111,8 @@ export function buildState(all: Data, mode: TreeMode, now = Date.now()): TreeSta
               deadline: o.deadline,
               spots: o.type === "cash" ? 0 : o.spots,
               spotsLeft: Number.isFinite(left) ? left : 0,
+              ongoing,
+              given: d.pledges.filter((p) => p.opportunityId === o.id && takesSpot(p)).length,
               x: pos.x,
               y: pos.y,
               size: pos.size,
@@ -123,7 +126,7 @@ export function buildState(all: Data, mode: TreeMode, now = Date.now()): TreeSta
               location: o.location,
               requirements: o.requirements,
               dropoff: o.type === "gift" ? o.dropoffInstructions || d.settings.defaultDropoff : null,
-              dueIfClaimedNow: o.type === "gift" ? dueDateFor(now, o, d.settings) : null,
+              dueIfClaimedNow: o.type === "gift" && !ongoing ? dueDateFor(now, o, d.settings) : null,
               goalAmount: o.goalAmount,
               meterValue: m?.value ?? null,
               meterLabel: m?.label ?? null,
@@ -208,6 +211,7 @@ const newToken = () => randomBytes(24).toString("base64url");
 
 export interface PledgeResult {
   code: string;
+  ongoing: boolean;
   type: Opportunity["type"];
   orgName: string;
   giveUrl: string | null;
@@ -267,7 +271,7 @@ export async function createPledge(
   const ipHash = ctx.ip ? hashIp(ctx.ip) : null;
   if (!manual) {
     const oppById = new Map(d.opps.map((o) => [o.id, o]));
-    if (capReached(input.email!, opp.type, d.pledges, oppById, s, now)) throw new TreeError(COPY.errCap(s.contactEmail), 429);
+    if (!isOngoing(opp) && capReached(input.email!, opp.type, d.pledges, oppById, s, now)) throw new TreeError(COPY.errCap(s.contactEmail), 429);
     if (ipHash && !ctx.skipIpLimit) {
       const recent = all.pledges.filter((p) => p.ipHash === ipHash && now - Date.parse(p.createdAt) < 3600_000).length;
       if (recent >= s.ipPerHour) throw new TreeError(COPY.errRate(s.contactEmail), 429);
@@ -281,7 +285,7 @@ export async function createPledge(
 
   let dueDate: string | null = null;
   let reminderAt: string | null = null;
-  if (opp.type === "gift") {
+  if (opp.type === "gift" && !isOngoing(opp)) {
     dueDate = dueDateFor(now, opp, s);
     const r = reminderAtFor(now, dueDate, s);
     reminderAt = r ? new Date(r).toISOString() : null;
@@ -330,7 +334,7 @@ export async function createPledge(
 
   // Two people tapping the last spot at the same moment: the earlier pledge
   // keeps it, the later one is undone.
-  if (opp.type !== "cash") {
+  if (opp.type !== "cash" && !isOngoing(opp)) {
     const fresh = (await store.list("pledges")).filter((p) => p.opportunityId === opp.id && takesSpot(p));
     fresh.sort((a, b) => a.createdAt.localeCompare(b.createdAt) || a.id.localeCompare(b.id));
     const mine = fresh.findIndex((p) => p.id === pledge!.id);
@@ -346,6 +350,7 @@ export async function createPledge(
     pledge,
     result: {
       code: pledge.code,
+      ongoing: isOngoing(opp),
       type: opp.type,
       orgName: org.name,
       giveUrl: opp.type === "cash" ? opp.giveUrl : null,
@@ -385,6 +390,8 @@ export async function guestAction(token: string, action: "release" | "more" | "s
   const found = await findByToken(token);
   if (!found) throw new TreeError(COPY.manageNotFound, 404);
   const { pledge, opp, data } = found;
+  // Ongoing drives have no due date to extend or check on.
+  if (isOngoing(opp) && action !== "release") throw new TreeError(COPY.errClosed, 409);
 
   if (action === "release") {
     if (pledge.status !== "pledged") throw new TreeError(COPY.errClosed, 409);

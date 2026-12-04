@@ -21,7 +21,7 @@ export default function ManagePanel({
   token: string;
   initial: Action | null;
   pledge: { code: string; name: string; status: PledgeStatus; dueDate: string | null; extendedOnce: boolean; guestResponse: string | null; amount: number | null; hours: number | null };
-  opp: { type: OppType; title: string; giveUrl: string | null; dropoff: string };
+  opp: { ongoing?: boolean; type: OppType; title: string; giveUrl: string | null; dropoff: string };
   orgName: string;
   contactEmail: string;
 }) {
@@ -34,7 +34,9 @@ export default function ManagePanel({
   const [busy, setBusy] = useState(false);
 
   const open = status === "pledged";
-  const isGift = opp.type === "gift";
+  // An ongoing drive has no code or due date: only "I can't make it" applies.
+  const ongoing = !!opp.ongoing;
+  const isGift = opp.type === "gift" && !ongoing;
 
   async function act(action: Action) {
     setBusy(true);
@@ -70,15 +72,18 @@ export default function ManagePanel({
         <span className="font-semibold">{opp.title}</span> · {orgName}
       </p>
       <ul className="gt-small space-y-1">
-        <li>
-          {COPY.codeLabel}: <span className="font-mono font-semibold tracking-widest">{pledge.code}</span>
-        </li>
+        {!ongoing && (
+          <li>
+            {COPY.codeLabel}: <span className="font-mono font-semibold tracking-widest">{pledge.code}</span>
+          </li>
+        )}
         <li>{COPY.manageStatus[status] ?? status}</li>
         {opp.type === "cash" && pledge.amount != null && <li>{money(pledge.amount)}</li>}
         {opp.type === "volunteer" && pledge.hours ? <li>{hoursLabel(pledge.hours)}</li> : null}
         {isGift && open && due && <li>{COPY.giftDue(longDate(due))}</li>}
       </ul>
       {isGift && open && <p className="gt-small rounded-lg bg-black/5 p-3">{COPY.giftCodeFirst(pledge.code)} {opp.dropoff}</p>}
+      {ongoing && open && <p className="gt-small rounded-lg bg-black/5 p-3">{opp.dropoff} {COPY.ongoingDropoffNote}</p>}
       {opp.type === "cash" && opp.giveUrl && status !== "released" && (
         <a className="gt-btn w-full" href={opp.giveUrl} target="_blank" rel="noopener noreferrer">
           {COPY.cashContinue(orgName)}

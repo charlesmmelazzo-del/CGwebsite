@@ -106,7 +106,18 @@ const CSS = `
 .gt-ornament[data-zone="volunteer"] { background: var(--gt-zone-volunteer); }
 .gt-ornament[data-zone="gift"] { background: var(--gt-zone-gift); }
 .gt-ornament[data-zone="cash"] { background: var(--gt-zone-cash); }
-.gt-ornament[data-dim="true"] { opacity: 0.18; pointer-events: none; }
+/* Ongoing drives: a new color and shape each time one is claimed. */
+.gt-ornament[data-variant="0"] { background: #c8423b; color: #fff8ef; border-radius: 50%; }
+.gt-ornament[data-variant="1"] { background: #d9b44a; border-radius: 30%; }
+.gt-ornament[data-variant="2"] { background: #5f8fc4; color: #fff8ef; border-radius: 50% 50% 50% 50% / 38% 38% 62% 62%; }
+.gt-ornament[data-variant="3"] { background: #6fa77b; border-radius: 50% 50% 50% 50% / 62% 62% 38% 38%; }
+.gt-ornament[data-variant="4"] { background: #c9cdd3; border-radius: 22%; }
+.gt-ornament[data-variant="5"] { background: #9a6aa8; color: #fff8ef; border-radius: 42% 58% 42% 58% / 50% 50% 50% 50%; }
+.gt-ornament[data-variant] { animation: gt-hang 700ms cubic-bezier(.2,1.4,.4,1) both; }
+@keyframes gt-hang { from { transform: translate(-50%, -140%) scale(0.2); opacity: 0; } to { transform: translate(-50%, -50%) scale(1); opacity: 1; } }
+@media (prefers-reduced-motion: reduce) { .gt-ornament[data-variant] { animation: gt-fade 300ms both; } }
+@keyframes gt-fade { from { opacity: 0; } to { opacity: 1; } }
+.gt-ornament[data-dim="true"] { opacity: 0.18; pointer-events: none; animation: none; }
 .gt-ornament-title { font-weight: 600; padding: 0 6%; word-break: break-word; }
 .gt-meter { height: 6px; border-radius: 3px; background: rgba(0,0,0,0.15); overflow: hidden; }
 .gt-meter > span { display: block; height: 100%; background: var(--gt-accent); }

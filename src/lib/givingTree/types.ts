@@ -176,6 +176,10 @@ export interface PublicOpportunity {
   deadline: string | null;
   spots: number;
   spotsLeft: number;
+  /** A standing drive: no limit, no code, no due date. A new ornament goes up after every pledge. */
+  ongoing: boolean;
+  /** Pledges so far (not released). On an ongoing drive this picks the ornament's look. */
+  given: number;
   /** Position on the tree, 0–100 in each direction. */
   x: number;
   y: number;

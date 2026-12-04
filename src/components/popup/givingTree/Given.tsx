@@ -90,7 +90,13 @@ function Confirmation({ s, onDone }: { s: ClaimSuccess; onDone: () => void }) {
       <h2 id="gt-success-title" ref={heading} tabIndex={-1} className="gt-display text-[length:var(--gt-size-xl)] text-center">
         {COPY.successTitle}
       </h2>
-      {s.type === "gift" ? (
+      {s.ongoing ? (
+        <>
+          <p className="rounded-lg p-3 bg-black/5">{COPY.ongoingSuccess}</p>
+          {s.dropoff && <p>{s.dropoff}</p>}
+          <p>{COPY.ongoingDropoffNote}</p>
+        </>
+      ) : s.type === "gift" ? (
         <>
           <p className="rounded-lg p-3 bg-black/5 text-[length:var(--gt-size-l)] font-semibold">{COPY.giftCodeFirst(s.code)}</p>
           {s.dropoff && <p>{s.dropoff}</p>}
@@ -107,7 +113,7 @@ function Confirmation({ s, onDone }: { s: ClaimSuccess; onDone: () => void }) {
           {COPY.cashContinue(s.orgName)}
         </a>
       )}
-      <p className="gt-small gt-muted">{COPY.emailSent}</p>
+      <p className="gt-small gt-muted">{s.ongoing ? COPY.ongoingEmailSent : COPY.emailSent}</p>
       <button type="button" className={`gt-btn w-full ${s.type === "cash" ? "" : "gt-btn-primary"}`} onClick={onDone}>
         {COPY.done}
       </button>
