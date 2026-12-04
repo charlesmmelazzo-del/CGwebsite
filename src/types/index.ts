@@ -52,6 +52,7 @@ export interface CarouselImageItem extends CarouselItemBase {
 export interface CarouselFormItem extends CarouselItemBase {
   type: "form";
   formId: string;
+  purpose?: "mailing-list";
   title: string;
   description: string;
   headerImageUrl?: string;   // optional image shown above the form instead of title/description

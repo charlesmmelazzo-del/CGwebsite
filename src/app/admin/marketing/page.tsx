@@ -60,9 +60,8 @@ export default function AdminMarketingPage() {
         <div>
           <h1 className="text-lg text-gray-800">Email List</h1>
           <p className="mt-1 text-xs text-gray-400 leading-relaxed max-w-xl">
-            Everyone who has given us their email: guests who asked to hear about future pop-ups,
-            plus every Pop Up Zone account. Each address appears once, however many times it
-            signed up. Download the CSV and import it into Mailchimp.
+            Guests can join the email list from the homepage or a pop-up. This view also includes
+            Pop Up Zone accounts. Choose “Asked to hear from us” to export guests who opted in for Mailchimp.
           </p>
         </div>
         <a

@@ -1,6 +1,6 @@
 "use client";
 
-import { useEffect, useCallback, useState } from "react";
+import { useEffect, useCallback, useId, useState } from "react";
 import useEmblaCarousel from "embla-carousel-react";
 import Autoplay from "embla-carousel-autoplay";
 import { WheelGesturesPlugin } from "embla-carousel-wheel-gestures";
@@ -255,15 +255,21 @@ function CarouselForm({ item }: { item: CarouselFormItem }) {
   const [loading, setLoading] = useState(false);
   const [error, setError] = useState(false);
 
-  async function handleSubmit(e: React.FormEvent) {
+  const formInstance = useId();
+  const mailingList = item.purpose === "mailing-list";
+
+  async function handleSubmit(e: React.FormEvent<HTMLFormElement>) {
     e.preventDefault();
     setLoading(true);
     setError(false);
     try {
-      const res = await fetch("/api/forms/submit", {
+      const payload = mailingList
+        ? { email: values.email, source: "homepage", website: new FormData(e.currentTarget).get("website") }
+        : { formId: item.formId, formName: item.title, data: values };
+      const res = await fetch(mailingList ? "/api/popup/subscribe" : "/api/forms/submit", {
         method: "POST",
         headers: { "Content-Type": "application/json" },
-        body: JSON.stringify({ formId: item.formId, formName: item.title, data: values }),
+        body: JSON.stringify(payload),
       });
       if (!res.ok) throw new Error("Submission failed");
       setSubmitted(true);
@@ -278,7 +284,9 @@ function CarouselForm({ item }: { item: CarouselFormItem }) {
     return (
       <div className="py-10 text-center">
         <p className="text-lg tracking-wider">Thank you!</p>
-        <p className="text-sm mt-2 opacity-60">We received your submission.</p>
+        <p className="text-sm mt-2 opacity-60">
+          {mailingList ? "You’re on the Common Good mailing list." : "We received your submission."}
+        </p>
       </div>
     );
   }
@@ -326,13 +334,15 @@ function CarouselForm({ item }: { item: CarouselFormItem }) {
       )}
 
       <form onSubmit={handleSubmit} className="space-y-3">
+        {mailingList && <input type="text" name="website" hidden tabIndex={-1} autoComplete="off" />}
         {item.fields.map((field) => (
           <div key={field.id}>
-            <label className="block text-xs tracking-wider mb-1 opacity-70 uppercase">
+            <label htmlFor={`${formInstance}-${field.id}`} className="block text-xs tracking-wider mb-1 opacity-70 uppercase">
               {field.label}{field.required && " *"}
             </label>
             {field.type === "textarea" ? (
               <textarea
+                id={`${formInstance}-${field.id}`}
                 required={field.required}
                 rows={3}
                 value={values[field.id] ?? ""}
@@ -341,6 +351,8 @@ function CarouselForm({ item }: { item: CarouselFormItem }) {
               />
             ) : (
               <input
+                id={`${formInstance}-${field.id}`}
+                autoComplete={field.type === "email" ? "email" : undefined}
                 type={field.type === "email" ? "email" : field.type === "phone" ? "tel" : "text"}
                 required={field.required}
                 value={values[field.id] ?? ""}

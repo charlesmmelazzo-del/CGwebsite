@@ -4,7 +4,7 @@ import { checkRateLimit, getIp } from "@/lib/popup/access";
 import { addSubscriber, normalizeEmail } from "@/lib/marketing";
 
 /**
- * POST — a guest asks to hear about future pop-ups. No account needed.
+ * An email opt-in from the homepage or a pop-up. No account needed.
  *
  * Signing up twice is fine (the list keeps one row per address), so the reply
  * never reveals whether an address was already on it.
@@ -34,7 +34,7 @@ export async function POST(req: NextRequest) {
   }
 
   const menu = body.menuId ? await getMenuById(String(body.menuId)) : null;
-  const source = menu ? `Pop-up: ${menu.title}` : "Pop Up Zone";
+  const source = menu ? `Pop-up: ${menu.title}` : (body.source === "homepage" ? "Homepage" : "Pop Up Zone");
 
   if (!(await addSubscriber(email, source))) {
     return NextResponse.json({ error: "Something went wrong. Please try again." }, { status: 500 });
