@@ -13,6 +13,12 @@ interface Props {
   bgColor?: string;
 }
 
+/** Toast descriptions sometimes carry **bold** markers: show them as bold, never as asterisks. */
+function Rich({ text }: { text: string }) {
+  const parts = text.split(/(\*\*[^*]+\*\*)/g);
+  return <>{parts.map((p, i) => (/^\*\*[^*]+\*\*$/.test(p) ? <strong key={i} className="font-semibold">{p.slice(2, -2)}</strong> : p.replace(/\*\*/g, "")))}</>;
+}
+
 const norm = (s: string) => s.normalize("NFD").replace(/[̀-ͯ]/g, "").toLowerCase();
 
 /** One item: name (and price when shown), its Toast description under it; tap a long description to read all of it. */
@@ -44,7 +50,7 @@ function Row({ item, textColor, mutedColor, onDetail }: { item: BarItem; textCol
         </div>
         {item.description && (
           <p className={`text-[0.8rem] leading-snug mt-0.5 ${open || !long ? "" : "line-clamp-2"}`} style={{ color: mutedColor }}>
-            {item.description}
+            <Rich text={item.description} />
           </p>
         )}
         {item.detail?.tagLine && <p className="text-[0.8rem] italic leading-snug mt-0.5" style={{ color: textColor, opacity: 0.7 }}>{item.detail.tagLine}</p>}
