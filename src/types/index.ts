@@ -169,10 +169,58 @@ export interface MenuTab {
   active: boolean;
   // A "pdf" tab shows an uploaded printed menu (e.g. 4.25x11 cards) instead of
   // individual cocktails. Missing kind = "cocktails" (every tab before PDFs).
-  kind?: "cocktails" | "pdf";
+  // A "toast" tab is a text menu built live from Toast (src/lib/barmenu): names, descriptions and, when allowed,
+  // prices, always matching what the bar sells. A "bible" tab is photo cards built from Bible testament chapters
+  // (src/lib/barmenu/bible.ts): every word as on the printed menu, price from Toast.
+  kind?: "cocktails" | "pdf" | "toast" | "bible";
   pdfUrl?: string;            // original PDF, offered as a download
   pdfPages?: MenuPdfPage[];   // pages pre-rendered to images at upload time
+  /** Coming soon: before this moment (ISO) the tab shows as a preview with its launch date; after it, as a normal tab. */
+  launchAt?: string;
+  /** The tab this one replaces: hidden automatically once this one launches (the current season, say). */
+  replacesTabId?: string;
+  /** "toast" tabs: which Toast menus / sections it shows and how (src/lib/barmenu/compose.ts). */
+  live?: BarTabConfig;
+  // ── Filled in by the server for the page only, never saved ──
+  /** Set while the tab is still coming soon. */
+  comingSoon?: { launchAt: string; short: string; long: string };
+  /** "toast" tabs: the menu, ready to show (prices already removed when hidden). */
+  bar?: ComposedBarTab;
 }
+
+/** What the owner sets for one "Live from Toast" tab. */
+export interface BarTabConfig {
+  // ── "bible" chapters ──
+  /** The testament the chapters come from (for the admin). */
+  testamentId?: number;
+  /** Bible chapter ids whose cocktails show here, in order (Refreshing + Milk Punches, say). */
+  chapterIds?: number[];
+  /** Cocktail id → photo picked in the website admin (wins over the Bible's photo). */
+  photos?: Record<string, string>;
+  /** Bible cocktail ids left off this chapter. */
+  hiddenCocktails?: number[];
+  // ── "toast" chapters ──
+  /** Toast menu ids ("m_…": every section of that menu, new ones too) and section ids ("s_…"), in the order shown. */
+  sources?: string[];
+  /** Show prices (never possible for spirits: the Bible never sends spirit prices). Default true. */
+  showPrices?: boolean;
+  /** Show a cocktail photo next to an item when one of the site's cocktail cards has the same name. Default false. */
+  showPhotos?: boolean;
+  /** Items the Bible marks as 86'd: "show" (as normal), "tag" (with "Currently out"), "hide". Default "tag". */
+  outOfStock?: "show" | "tag" | "hide";
+  /** Sections start closed (tap to open). Default: closed when the tab has more than 20 items. */
+  collapsed?: boolean | null;
+  /** Section id → heading shown instead of Toast's name. */
+  labels?: Record<string, string>;
+  /** Section id → a note line under the heading. */
+  notes?: Record<string, string>;
+  hiddenSections?: string[];
+  hiddenItems?: string[];
+}
+
+export interface BarItem { id: string; name: string; description: string; price: string; out: boolean; imageUrl?: string }
+export interface BarSection { id: string; heading: string; note: string; sub: boolean; items: BarItem[] }
+export interface ComposedBarTab { sections: BarSection[]; itemCount: number; collapsed: boolean; showPrices: boolean; pricesWithheld: boolean; updatedAt: string | null }
 
 export interface MenuPdfPage {
   url: string;
@@ -202,6 +250,11 @@ export interface MenuItem {
   titleColor?: string;
   descriptionColor?: string;
   priceColor?: string;
+  // ── Filled in by the server for the page only, never saved ──
+  /** The chapter (tab) it's shown under, printed at the top of its details like the printed menu. */
+  chapter?: string;
+  /** "Coming Monday" while its chapter is still coming soon. */
+  comingSoon?: string;
 }
 
 // ─── Home Page ───────────────────────────────────────────────────────────────

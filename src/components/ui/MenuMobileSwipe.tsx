@@ -7,7 +7,7 @@ import { motion, useMotionValue, useTransform, animate, type PanInfo, type Motio
 import type { MenuItem, MenuTab } from "@/types";
 import clsx from "clsx";
 import EnlargedTileOverlay from "./EnlargedTileOverlay";
-import MenuPdfView from "./MenuPdfView";
+import MenuDocView, { isDocTab } from "./MenuDocView";
 
 interface Props {
   items: MenuItem[];
@@ -52,12 +52,13 @@ function TabBar({
 }) {
   return (
     <div
-      className="shrink-0 tab-bar-scroll flex justify-center gap-0 px-3 py-0.5"
+      className="shrink-0 tab-bar-scroll flex gap-0 px-3 py-0.5 [&>*:first-child]:ml-auto [&>*:last-child]:mr-auto"
       style={{ background: "rgba(0,0,0,0.3)", backdropFilter: "blur(12px)", WebkitBackdropFilter: "blur(12px)" }}
     >
       {tabs.map((tab) => (
         <button
           key={tab.id}
+          ref={(el) => { if (el && activeTabId === tab.id) el.scrollIntoView({ block: "nearest", inline: "center", behavior: "smooth" }); }}
           onClick={() => onTabClick(tab.id)}
           className={clsx(
             "px-3 py-2 text-xs tracking-widest uppercase whitespace-nowrap transition-all duration-200 border-b-2",
@@ -68,6 +69,9 @@ function TabBar({
           style={{ color: activeTabId === tab.id ? "#C97D5A" : textColor }}
         >
           {tab.label}
+          {tab.comingSoon && (
+            <span className="ml-1.5 align-top text-[8px] tracking-[0.15em] px-1 py-px rounded-sm" style={{ backgroundColor: "#C97D5A", color: "#fff" }}>SOON</span>
+          )}
         </button>
       ))}
     </div>
@@ -172,15 +176,15 @@ function SwipeCard({ item, isFavorited, onToggleFavorite, onSwipe, onTap, x }: S
             <h2 className="text-2xl tracking-wider leading-tight text-white" style={{ fontFamily: "var(--font-display)" }}>
               {item.title}
             </h2>
-            {item.price && <p className="text-sm mt-1" style={{ color: "#C97D5A" }}>{item.price}</p>}
-            {item.description && (
-              <p className="text-sm mt-1 leading-relaxed line-clamp-2" style={{ color: "rgba(255,255,255,0.75)" }}>
-                {item.description}
+            {(item.tagLine || item.description) && (
+              <p className="text-sm mt-1 leading-relaxed line-clamp-3 italic" style={{ color: "rgba(255,255,255,0.8)" }}>
+                {item.tagLine || item.description}
               </p>
             )}
-            {hasBackContent(item) && (
-              <p className="text-[10px] tracking-widest uppercase mt-2 opacity-50 text-white">Tap card for details</p>
+            {item.comingSoon && (
+              <p className="text-[10px] tracking-[0.2em] uppercase mt-2" style={{ color: "#C97D5A" }}>{item.comingSoon}</p>
             )}
+            <p className="text-[10px] tracking-widest uppercase mt-2 opacity-50 text-white">Tap for details</p>
           </div>
           <button
             onClick={(e) => { e.stopPropagation(); onToggleFavorite(); }}
@@ -213,7 +217,7 @@ export default function MenuMobileSwipe({
   // A PDF section replaces the card stack while it's open. The deck keeps its
   // place underneath, so tapping back to a cocktail tab resumes where you were.
   const [pdfTabId, setPdfTabId] = useState<string | null>(() =>
-    items.length === 0 ? (tabs.find((t) => t.kind === "pdf")?.id ?? null) : null
+    items.length === 0 ? (tabs.find((t) => isDocTab(t))?.id ?? null) : null
   );
   const pdfTab = pdfTabId ? tabs.find((t) => t.id === pdfTabId) : undefined;
 
@@ -282,7 +286,7 @@ export default function MenuMobileSwipe({
   }, [wrappedIndex, allItems.length]);
 
   function handleTabClick(tabId: string) {
-    if (tabs.find((t) => t.id === tabId)?.kind === "pdf") {
+    if (isDocTab(tabs.find((t) => t.id === tabId))) {
       setPdfTabId(tabId);
       return;
     }
@@ -337,7 +341,7 @@ export default function MenuMobileSwipe({
       {pdfTab ? (
         <>
           <div className="flex-1 min-h-0 overflow-y-auto overscroll-contain">
-            <MenuPdfView key={pdfTab.id} tab={pdfTab} textColor={textColor} mutedColor={mutedColor} layout="stack" />
+            <MenuDocView key={pdfTab.id} tab={pdfTab} textColor={textColor} mutedColor={mutedColor} layout="stack" />
           </div>
           <div className="shrink-0 flex items-center justify-center gap-4 py-2 pb-3">
             <button

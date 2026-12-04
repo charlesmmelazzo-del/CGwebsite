@@ -1,0 +1,162 @@
+// npm run test:menu — Website menus: Toast text chapters, Bible cocktail cards and coming soon.
+import assert from "node:assert/strict";
+import { composeBarTab, comingSoonOf, launchAtFromDate, dateOfLaunch, sanitizeFeed, scheduleTabs, priceText, photoLookup } from "../compose";
+import { bibleItems, sanitizeChapters } from "../bible";
+import type { MenuTab } from "@/types";
+
+let checks = 0;
+function test(name: string, fn: () => void) { fn(); checks++; console.log(`  ✓ ${name}`); }
+
+const raw = {
+  updated_at: "2026-12-04T11:00:00Z", menu_read_at: "2026-12-04T11:00:00Z",
+  menus: [
+    { id: "m_aaaaaaaaaaaa", name: "Cocktail Hours", prices_withheld: false, ordinal: 0, sections: [
+      { id: "s_000000000001", name: "Greatest Hits Cocktails", parent: null, ordinal: 0, items: [
+        { id: "i_000000000001", name: "Sipping Scholar", description: "High-Proof Bourbon Blend, 10yr Madeira", prices: [{ label: null, price: 16 }], ordinal: 0 },
+        { id: "i_000000000002", name: "Turning Point Aviation", description: "Roku Gin", prices: [{ label: null, price: 15.5 }], ordinal: 1 },
+      ] },
+      { id: "s_000000000002", name: "House Classic Cocktails", parent: null, ordinal: 1, items: [
+        { id: "i_000000000003", name: "Old Fashioned", description: "", prices: [{ label: null, price: 14 }], ordinal: 0 },
+      ] },
+    ] },
+    { id: "m_bbbbbbbbbbbb", name: "Beer, Wine, and Cider", prices_withheld: false, ordinal: 1, sections: [
+      { id: "s_000000000003", name: "Red Wine", parent: null, ordinal: 0, items: [
+        { id: "i_000000000004", name: "House Red", description: "Juicy", prices: [{ label: "Glass", price: 12 }, { label: "Bottle", price: 44 }], ordinal: 0 },
+      ] },
+    ] },
+    { id: "m_cccccccccccc", name: "Spirits List", prices_withheld: true, ordinal: 2, sections: [
+      { id: "s_000000000004", name: "Bourbon", parent: null, ordinal: 0, items: [
+        { id: "i_000000000005", name: "Eagle Rare 10 Year", description: "Toffee", prices: [{ label: null, price: 18 }], ordinal: 0 },
+        { id: "i_000000000006", name: "Blanton's", description: "", prices: [], ordinal: 1, out: true },
+      ] },
+      { id: "s_000000000005", name: "Wheated", parent: "s_000000000004", ordinal: 1, items: [
+        { id: "i_000000000007", name: "Weller Special Reserve", description: "", prices: [], ordinal: 0 },
+      ] },
+    ] },
+  ],
+};
+const feed = sanitizeFeed(raw)!;
+
+console.log("\nToast chapters");
+test("a feed that isn't one is refused", () => assert.equal(sanitizeFeed({ nope: 1 }), null));
+test("a whole menu brings all its sections in Toast order", () => {
+  const t = composeBarTab({ sources: ["m_aaaaaaaaaaaa"] }, feed);
+  assert.deepEqual(t.sections.map((s) => s.heading), ["Greatest Hits Cocktails", "House Classic Cocktails"]);
+});
+test("single sections, in the order picked", () => {
+  const t = composeBarTab({ sources: ["s_000000000002", "s_000000000001"] }, feed);
+  assert.deepEqual(t.sections.map((s) => s.heading), ["House Classic Cocktails", "Greatest Hits Cocktails"]);
+});
+test("prices show whole dollars, cents when needed, sizes labelled", () => {
+  assert.equal(priceText([{ label: null, price: 16 }]), "16");
+  assert.equal(priceText([{ label: null, price: 15.5 }]), "15.50");
+  const t = composeBarTab({ sources: ["m_bbbbbbbbbbbb"] }, feed);
+  assert.equal(t.sections[0].items[0].price, "Glass 12 / Bottle 44");
+});
+test("prices can be hidden on any chapter", () => {
+  const t = composeBarTab({ sources: ["m_bbbbbbbbbbbb"], showPrices: false }, feed);
+  assert.equal(t.sections[0].items[0].price, "");
+});
+test("spirit prices never show, even if the Bible sent one and the chapter says show prices", () => {
+  const t = composeBarTab({ sources: ["m_cccccccccccc"], showPrices: true }, feed);
+  assert.ok(t.sections.every((s) => s.items.every((i) => i.price === "")));
+  assert.ok(!JSON.stringify(t).includes("18"));
+  assert.equal(t.pricesWithheld, true);
+});
+test("86'd bottles: tagged by default, shown plain, or hidden", () => {
+  const tag = composeBarTab({ sources: ["m_cccccccccccc"] }, feed);
+  assert.equal(tag.sections[0].items.find((i) => i.name === "Blanton's")!.out, true);
+  const plain = composeBarTab({ sources: ["m_cccccccccccc"], outOfStock: "show" }, feed);
+  assert.equal(plain.sections[0].items.find((i) => i.name === "Blanton's")!.out, false);
+  const hide = composeBarTab({ sources: ["m_cccccccccccc"], outOfStock: "hide" }, feed);
+  assert.ok(!hide.sections[0].items.some((i) => i.name === "Blanton's"));
+});
+test("a picked section brings its subsections; hiding a section hides its subsections", () => {
+  const t = composeBarTab({ sources: ["s_000000000004"] }, feed);
+  assert.deepEqual(t.sections.map((s) => [s.heading, s.sub]), [["Bourbon", false], ["Wheated", true]]);
+  const h = composeBarTab({ sources: ["m_cccccccccccc"], hiddenSections: ["s_000000000004"] }, feed);
+  assert.equal(h.sections.length, 0);
+});
+test("rename, note, hidden item", () => {
+  const t = composeBarTab({ sources: ["s_000000000001"], labels: { s_000000000001: "Greatest Hits" }, notes: { s_000000000001: "Our favorites" }, hiddenItems: ["i_000000000002"] }, feed);
+  assert.equal(t.sections[0].heading, "Greatest Hits");
+  assert.equal(t.sections[0].note, "Our favorites");
+  assert.deepEqual(t.sections[0].items.map((i) => i.name), ["Sipping Scholar"]);
+});
+test("sections start closed when long, open when short, unless set", () => {
+  assert.equal(composeBarTab({ sources: ["m_aaaaaaaaaaaa"] }, feed).collapsed, false);
+  assert.equal(composeBarTab({ sources: ["m_aaaaaaaaaaaa"], collapsed: true }, feed).collapsed, true);
+});
+test("photos by name when asked", () => {
+  const photos = photoLookup([{ title: "Sipping  Scholar!", carouselImageUrl: "https://x.supabase.co/a.jpg" }]);
+  const t = composeBarTab({ sources: ["s_000000000001"], showPhotos: true }, feed, photos);
+  assert.equal(t.sections[0].items[0].imageUrl, "https://x.supabase.co/a.jpg");
+  assert.equal(composeBarTab({ sources: ["s_000000000001"] }, feed, photos).sections[0].items[0].imageUrl, undefined);
+});
+test("no feed: an empty chapter, never a crash", () => assert.equal(composeBarTab({ sources: ["m_aaaaaaaaaaaa"] }, null).itemCount, 0));
+
+console.log("\nComing soon");
+const FRI = new Date("2026-12-04T21:00:00Z"); // Fri Dec 4, 3 PM in Chicago
+test("a launch day becomes midnight that day in bar time", () => {
+  assert.equal(launchAtFromDate("2026-12-07"), "2026-12-07T06:00:00.000Z");
+  assert.equal(launchAtFromDate("2026-07-04"), "2026-07-04T05:00:00.000Z");
+  assert.equal(dateOfLaunch("2026-12-07T06:00:00.000Z"), "2026-12-07");
+});
+test("reads 'Coming Monday' within the week, the date beyond, tomorrow as tomorrow", () => {
+  assert.equal(comingSoonOf("2026-12-07T06:00:00.000Z", FRI)!.short, "Coming Monday");
+  assert.equal(comingSoonOf("2026-12-07T06:00:00.000Z", FRI)!.long, "Arriving Monday, December 7");
+  assert.equal(comingSoonOf("2026-12-05T06:00:00.000Z", FRI)!.short, "Coming Tomorrow");
+  assert.equal(comingSoonOf("2026-12-22T06:00:00.000Z", FRI)!.short, "Coming Dec 22");
+  assert.equal(comingSoonOf("2026-12-01T06:00:00.000Z", FRI), undefined);
+});
+const T = (id: string, order: number, extra: Partial<MenuTab> = {}): MenuTab => ({ id, label: id, order, active: true, kind: "cocktails", ...extra });
+const tabs = [T("fall", 0), T("xmas", 1, { launchAt: "2026-12-07T06:00:00.000Z", replacesTabId: "fall" }), T("hits", 2, { kind: "toast" }), T("off", 3, { active: false })];
+test("before launch: both show, the new one marked coming soon", () => {
+  const s = scheduleTabs(tabs, FRI);
+  assert.deepEqual(s.map((t) => t.id), ["fall", "xmas", "hits"]);
+  assert.equal(s[1].comingSoon!.short, "Coming Monday");
+  assert.equal(s[0].comingSoon, undefined);
+});
+test("on launch day: the new one is a regular chapter and the old one is gone", () => {
+  const s = scheduleTabs(tabs, new Date("2026-12-07T06:00:01Z"));
+  assert.deepEqual(s.map((t) => t.id), ["xmas", "hits"]);
+  assert.equal(s[0].comingSoon, undefined);
+});
+
+console.log("\nBible chapters");
+const chapters = sanitizeChapters({ chapters: [
+  { id: 5, name: "Refreshing", testament_id: 12, testament_name: "Christmas Menu", cocktails: [
+    { id: 101, name: "Pear Thee Well", tag_line: "Our annual holiday mix.", flavor: "[Pear-Forward, Bright]", ingredients: "Bourbon, Pear", notable_notes: "Story.", price: 15, photo: { v: "abcd1234" } },
+    { id: 102, name: "Holiday Doc", tag_line: "Huckleberries!", flavor: "", ingredients: "Gin", notable_notes: "", price: null, photo: null },
+  ] },
+  { id: 6, name: "Milk Punches", testament_id: 12, testament_name: "Christmas Menu", cocktails: [
+    { id: 101, name: "Pear Thee Well", tag_line: "", flavor: "", ingredients: "", notable_notes: "", price: 15, photo: null },
+    { id: 103, name: "Après Arteaga", tag_line: "Lounging…", flavor: "", ingredients: "Rum", notable_notes: "", price: 17, photo: null },
+  ] },
+] })!;
+const bt = T("xr", 0, { kind: "bible", live: { chapterIds: [5, 6], photos: { "102": "https://x.supabase.co/doc.jpg" } } });
+test("cards carry every printed-menu field, price from the Bible feed", () => {
+  const items = bibleItems(bt, chapters);
+  const pear = items[0];
+  assert.equal(pear.title, "Pear Thee Well");
+  assert.equal(pear.tagLine, "Our annual holiday mix.");
+  assert.equal(pear.tastingNotes, "[Pear-Forward, Bright]");
+  assert.equal(pear.ingredients, "Bourbon, Pear");
+  assert.equal(pear.notableNotes, "Story.");
+  assert.equal(pear.price, "15");
+});
+test("chapters merge in order; a cocktail in two chapters shows once", () => {
+  assert.deepEqual(bibleItems(bt, chapters).map((i) => i.title), ["Pear Thee Well", "Holiday Doc", "Après Arteaga"]);
+});
+test("photo: the admin's pick, else the Bible's, else one on the site with the same name", () => {
+  const items = bibleItems(bt, chapters, (n) => (n === "Après Arteaga" ? "https://x.supabase.co/apres.jpg" : undefined));
+  assert.equal(items[0].carouselImageUrl, "/api/menu-photo/101?v=abcd1234");
+  assert.equal(items[1].carouselImageUrl, "https://x.supabase.co/doc.jpg");
+  assert.equal(items[2].carouselImageUrl, "https://x.supabase.co/apres.jpg");
+});
+test("a cocktail left off stays off", () => {
+  const items = bibleItems({ ...bt, live: { ...bt.live, hiddenCocktails: [102] } }, chapters);
+  assert.ok(!items.some((i) => i.title === "Holiday Doc"));
+});
+
+console.log(`\n${checks} checks passed`);

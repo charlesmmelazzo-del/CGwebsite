@@ -6,7 +6,7 @@ import { Heart } from "lucide-react";
 import type { MenuItem, MenuTab } from "@/types";
 import clsx from "clsx";
 import EnlargedTileOverlay from "./EnlargedTileOverlay";
-import MenuPdfView from "./MenuPdfView";
+import MenuDocView, { isDocTab, docHasContent } from "./MenuDocView";
 
 interface Props {
   items: MenuItem[];
@@ -32,12 +32,13 @@ function TabBar({
 }) {
   return (
     <div
-      className="shrink-0 tab-bar-scroll flex justify-center gap-0 px-3 py-0.5"
+      className="shrink-0 tab-bar-scroll flex gap-0 px-3 py-0.5 [&>*:first-child]:ml-auto [&>*:last-child]:mr-auto"
       style={{ background: "rgba(0,0,0,0.3)", backdropFilter: "blur(12px)", WebkitBackdropFilter: "blur(12px)" }}
     >
       {tabs.map((tab) => (
         <button
           key={tab.id}
+          ref={(el) => { if (el && activeTabId === tab.id) el.scrollIntoView({ block: "nearest", inline: "center", behavior: "smooth" }); }}
           onClick={() => onTabClick(tab.id)}
           className={clsx(
             "px-3 md:px-4 py-2 text-xs tracking-widest uppercase whitespace-nowrap transition-all duration-200 border-b-2",
@@ -48,9 +49,21 @@ function TabBar({
           style={{ color: activeTabId === tab.id ? "#C97D5A" : textColor }}
         >
           {tab.label}
+          {tab.comingSoon && (
+            <span className="ml-1.5 align-top text-[8px] tracking-[0.15em] px-1 py-px rounded-sm" style={{ backgroundColor: "#C97D5A", color: "#fff" }}>SOON</span>
+          )}
         </button>
       ))}
     </div>
+  );
+}
+
+// ─── Coming soon ──────────────────────────────────────────────────────────────
+function ComingSoonBanner({ text }: { text: string }) {
+  return (
+    <p className="text-center -mt-1 mb-3 text-[11px] tracking-[0.25em] uppercase" style={{ color: "#C97D5A" }}>
+      Coming Soon · {text}
+    </p>
   );
 }
 
@@ -127,14 +140,9 @@ function MenuTile({
               >
                 {item.title}
               </h3>
-              {item.price && (
-                <p className="text-xs mt-1 drop-shadow-lg" style={{ color: "#C97D5A" }}>
-                  {item.price}
-                </p>
-              )}
-              {item.description && (
-                <p className="text-xs mt-1 leading-snug line-clamp-2 drop-shadow-md" style={{ color: "rgba(255,255,255,0.8)" }}>
-                  {item.description}
+              {(item.tagLine || item.description) && (
+                <p className="text-xs mt-1 leading-snug line-clamp-3 italic drop-shadow-md" style={{ color: "rgba(255,255,255,0.85)" }}>
+                  {item.tagLine || item.description}
                 </p>
               )}
             </div>
@@ -187,7 +195,7 @@ export default function MenuTileGrid({ items, tabs, textColor, mutedColor, bgCol
     () =>
       tabs
         .filter((tab) =>
-          tab.kind === "pdf" ? !!tab.pdfPages?.length : items.some((i) => i.tabId === tab.id)
+          isDocTab(tab) ? docHasContent(tab) : items.some((i) => i.tabId === tab.id)
         )
         .map((tab) => ({
           tab,
@@ -259,9 +267,10 @@ export default function MenuTileGrid({ items, tabs, textColor, mutedColor, bgCol
                 label={tab.label}
                 mutedColor={mutedColor}
               />
-              {tab.kind === "pdf" ? (
+              {tab.comingSoon && <ComingSoonBanner text={tab.comingSoon.long} />}
+              {isDocTab(tab) ? (
                 <div className="mb-8">
-                  <MenuPdfView tab={tab} textColor={textColor} mutedColor={mutedColor} layout="spread" />
+                  <MenuDocView tab={tab} textColor={textColor} mutedColor={mutedColor} layout="spread" />
                 </div>
               ) : (
                 <div className="grid grid-cols-3 gap-[3px] mb-8">

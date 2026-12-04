@@ -34,9 +34,9 @@ export const PAGE_PANELS: AdminPanel[] = [
   },
   {
     key: "menu", label: "Menu", icon: UtensilsCrossed, publicHref: "/menu",
-    desc: "Cocktail menu tabs and items, header and colours",
+    desc: "Menu chapters (from the Bible, live from Toast, coming soon), header and colours",
     tabs: [
-      { href: "/admin/menu",       label: "Menu Items" },
+      { href: "/admin/menu",       label: "Chapters & Cocktails" },
       { href: "/admin/menu/style", label: "Header & Style" },
     ],
   },

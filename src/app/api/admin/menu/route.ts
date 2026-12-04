@@ -18,6 +18,9 @@ export async function GET() {
       kind: r.kind ?? "cocktails",
       pdfUrl: r.pdf_url ?? undefined,
       pdfPages: r.pdf_pages ?? undefined,
+      launchAt: r.launch_at ?? undefined,
+      replacesTabId: r.replaces_tab_id ?? undefined,
+      live: r.live ?? undefined,
     }));
     const items = (itemsRes.data ?? []).map((r) => ({
       id: r.id,
@@ -85,6 +88,9 @@ export async function POST(req: NextRequest) {
           kind: t.kind ?? "cocktails",
           pdf_url: t.pdfUrl ?? null,
           pdf_pages: t.pdfPages ?? null,
+          launch_at: t.launchAt ?? null,
+          replaces_tab_id: t.replacesTabId ?? null,
+          live: t.live ?? null,
         })),
         { onConflict: "id" }
       );
