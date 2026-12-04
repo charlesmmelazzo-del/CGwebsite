@@ -13,7 +13,7 @@ import { addDays, centralDate, centralInstant, endOfDay } from "../time";
 import { DEFAULT_SETTINGS, type Opportunity, type Pledge, type Settings } from "../types";
 import { needsModeration, pledgeNeedsModeration } from "../filter";
 import { validateImport } from "../importer";
-import { halfWidthAt, placeOrnaments, starPosition, TREE, zoneOf } from "../layout";
+import { halfWidthAt, placeOrnaments, starPosition, TREE, zoneBands, zoneOf } from "../layout";
 
 let checks = 0;
 function test(name: string, fn: () => void) {
@@ -341,6 +341,29 @@ test("auto-placed ornaments sit inside the tree, in their zone, without overlapp
       const d = Math.hypot(all[i].x - all[j].x, all[i].y - all[j].y);
       assert.ok(d >= Math.min(all[i].size, all[j].size) * 0.9, `ornaments ${i} and ${j} overlap`);
     }
+});
+test("two zones share the whole tree, spread out, no overlaps", () => {
+  const items = [
+    ...Array.from({ length: 24 }, (_, i) => ({ id: `g${i}`, zone: "gift" as const, x: null, y: null })),
+    ...Array.from({ length: 6 }, (_, i) => ({ id: `c${i}`, zone: "cash" as const, x: null, y: null })),
+  ];
+  const bands = zoneBands({ gift: 24, cash: 6 });
+  assert.deepEqual(bands.map((b) => b.key), ["gift", "cash"]);
+  assert.equal(bands[0].y0, zoneOf("volunteer").y0);
+  assert.equal(bands[1].y1, zoneOf("cash").y1);
+  const pos = placeOrnaments(items);
+  const all = Array.from(pos.values());
+  for (const it of items) {
+    const p = pos.get(it.id)!;
+    const b = bands.find((x) => x.key === it.zone)!;
+    assert.ok(Math.abs(p.x - TREE.centerX) < halfWidthAt(p.y), `${it.id} is outside the tree`);
+    assert.ok(p.y >= b.y0 && p.y <= b.y1, `${it.id} is outside its band`);
+  }
+  for (let i = 0; i < all.length; i++)
+    for (let j = i + 1; j < all.length; j++) assert.ok(Math.hypot(all[i].x - all[j].x, all[i].y - all[j].y) >= all[i].size, `ornaments ${i} and ${j} overlap`);
+  // Spread: the gifts reach from the top tier down into the bottom one.
+  const ys = items.filter((i) => i.zone === "gift").map((i) => pos.get(i.id)!.y);
+  assert.ok(Math.min(...ys) < 30 && Math.max(...ys) > 110, `gifts span ${Math.min(...ys)}–${Math.max(...ys)}`);
 });
 test("stars never overlap, even at 600", () => {
   const pts = Array.from({ length: 600 }, (_, i) => starPosition(i));

@@ -118,8 +118,8 @@ export default function GivingTreeTemplate({ cocktails, recordInteraction, isSan
     [opps, zone, orgFilter]
   );
 
-  function openOrnament(o: PublicOpportunity) {
-    tree.current?.zoomTo(ornamentRect(o), { maxScale: 3, visible: zone && window.innerWidth < 900 ? 0.45 : 1 });
+  function openOrnament(o: PublicOpportunity, at?: { x: number; y: number; size: number }) {
+    tree.current?.zoomTo(ornamentRect(at ? { ...o, ...at } : o), { maxScale: 3, visible: zone && window.innerWidth < 900 ? 0.45 : 1 });
     window.setTimeout(() => setSelected(o), reduced ? 0 : ZOOM_MS);
   }
 
@@ -127,7 +127,7 @@ export default function GivingTreeTemplate({ cocktails, recordInteraction, isSan
     setZone(z);
     // On a phone the list covers the lower part of the screen: fit the zone
     // into the part above it.
-    tree.current?.zoomTo(zoneRect(z), { visible: window.innerWidth < 900 ? 0.45 : 1 });
+    tree.current?.zoomTo(zoneRect(z, state?.zones), { visible: window.innerWidth < 900 ? 0.45 : 1 });
   }
 
   function showWholeTree() {
@@ -288,7 +288,7 @@ export default function GivingTreeTemplate({ cocktails, recordInteraction, isSan
             )}
 
             <div className="relative flex-1 min-h-0">
-              <Tree ref={tree} opportunities={opps} orgFilter={orgFilter} onOpen={openOrnament} onZone={openZone} sheetOpen={zone !== null} />
+              <Tree ref={tree} opportunities={opps} ornaments={state.ornaments} zones={state.zones} orgFilter={orgFilter} onOpen={openOrnament} onZone={openZone} sheetOpen={zone !== null} />
               {opps.length === 0 && (
                 <div className="absolute inset-0 z-20 flex items-center justify-center p-6 bg-black/60">
                   <div className="gt-card p-5 max-w-sm text-center space-y-3">

@@ -7,37 +7,51 @@
 const CSS = `
 .gt-root {
   /* Colors */
-  --gt-bg: #0f1a14;
-  --gt-sky: #0b1020;
-  --gt-sky-2: #18213d;
-  --gt-surface: #f7f3ea;
-  --gt-surface-ink: #1d1d1b;
-  --gt-ink: #f4efe4;
-  --gt-ink-soft: rgba(244, 239, 228, 0.7);
-  --gt-line: rgba(244, 239, 228, 0.2);
-  --gt-accent: #c9a24a;
-  --gt-accent-ink: #1d1d1b;
-  --gt-tree: #24452f;
-  --gt-tree-edge: #2f5a3d;
-  --gt-trunk: #5a3d2b;
-  --gt-zone-volunteer: #8fb3d9;
-  --gt-zone-gift: #d98f8f;
-  --gt-zone-cash: #d9c48f;
-  --gt-star: #fff4c2;
-  --gt-intro-bg: #133224;
-  --gt-intro-ink: #f6eedd;
-  --gt-stocking-volunteer: #3f6f9e;
-  --gt-stocking-gift: #a3272b;
-  --gt-stocking-cash: #2f6b45;
-  --gt-stocking-cuff: #f7f3ea;
-  --gt-garland: #6f8f5a;
+  /* Art direction: a bare branch tree with felt ornaments on a warm plaster
+     wall, a red pot, and a dark framed artwork for the night sky. */
+  --gt-bg: #efe9e1;
+  --gt-sky: #1f1b19;
+  --gt-sky-2: #3a302b;
+  --gt-sky-ink: #f3ece2;
+  --gt-surface: #fbf8f3;
+  --gt-surface-ink: #2a2622;
+  --gt-ink: #2a2622;
+  --gt-ink-soft: rgba(42, 38, 34, 0.66);
+  --gt-line: rgba(42, 38, 34, 0.18);
+  --gt-accent: #e1251b;
+  --gt-accent-ink: #fff8f2;
+  --gt-tree: #2c5a3a;
+  --gt-tree-dark: #1b3a26;
+  --gt-tree-edge: #3a6e49;
+  --gt-pot: #e2231a;
+  --gt-pot-top: #f0473c;
+  --gt-garland-gold: #d8b45a;
+  --gt-garland-bead: #fff1c4;
+  --gt-stage: #f3eee7;
+  --gt-stage-2: #e6ded3;
+  --gt-brass: #b98a4e;
+  --gt-thread: rgba(120, 100, 80, 0.55);
+  --gt-topper: #6e1a4b;
+  --gt-trunk: #c99a64;
+  --gt-zone-volunteer: #27448f;
+  --gt-zone-gift: #e1251b;
+  --gt-zone-cash: #1f6b4f;
+  --gt-star: #fff4dc;
+  --gt-intro-bg: #efe9e1;
+  --gt-intro-ink: #2a2622;
+  --gt-stocking-volunteer: #27448f;
+  --gt-stocking-gift: #e1251b;
+  --gt-stocking-cash: #1f6b4f;
+  --gt-stocking-cuff: #fbf8f3;
+  --gt-garland: #c99a64;
   --gt-tabs-h: 60px;
   --gt-danger: #b3261e;
   --gt-banner: #fde68a;
   --gt-banner-ink: #3b2f05;
   /* Type */
-  --gt-font: ui-sans-serif, system-ui, -apple-system, "Segoe UI", sans-serif;
-  --gt-font-display: Georgia, "Times New Roman", serif;
+  /* Brand: Futura Medium (Jost where Futura isn't installed). */
+  --gt-font: "Futura", var(--font-futura-fallback), ui-sans-serif, system-ui, sans-serif;
+  --gt-font-display: "Futura", var(--font-futura-fallback), ui-sans-serif, system-ui, sans-serif;
   --gt-size-s: 13px;
   --gt-size-m: 15px;
   --gt-size-l: 19px;
@@ -53,7 +67,7 @@ const CSS = `
   background: var(--gt-bg);
 }
 .gt-root *:focus-visible { outline: 3px solid var(--gt-accent); outline-offset: 2px; }
-.gt-display { font-family: var(--gt-font-display); }
+.gt-display { font-family: var(--gt-font-display); font-weight: 500; }
 .gt-noscroll { scrollbar-width: none; }
 .gt-noscroll::-webkit-scrollbar { display: none; }
 .gt-btn {
@@ -106,13 +120,32 @@ const CSS = `
 .gt-ornament[data-zone="volunteer"] { background: var(--gt-zone-volunteer); }
 .gt-ornament[data-zone="gift"] { background: var(--gt-zone-gift); }
 .gt-ornament[data-zone="cash"] { background: var(--gt-zone-cash); }
-/* Ongoing drives: a new color and shape each time one is claimed. */
-.gt-ornament[data-variant="0"] { background: #c8423b; color: #fff8ef; border-radius: 50%; }
-.gt-ornament[data-variant="1"] { background: #d9b44a; border-radius: 30%; }
-.gt-ornament[data-variant="2"] { background: #5f8fc4; color: #fff8ef; border-radius: 50% 50% 50% 50% / 38% 38% 62% 62%; }
-.gt-ornament[data-variant="3"] { background: #6fa77b; border-radius: 50% 50% 50% 50% / 62% 62% 38% 38%; }
-.gt-ornament[data-variant="4"] { background: #c9cdd3; border-radius: 22%; }
-.gt-ornament[data-variant="5"] { background: #9a6aa8; color: #fff8ef; border-radius: 42% 58% 42% 58% / 50% 50% 50% 50%; }
+/* The stage the tree stands on: a warm plaster wall. */
+.gt-tree-stage { background: radial-gradient(ellipse at 50% 35%, var(--gt-stage), var(--gt-stage-2)); }
+
+/* Felt ornaments, in the art direction's colors. Ongoing drives change look
+   after every pledge. No text on them: tap one to read it. */
+.gt-ornament[data-variant] {
+  border: 0; overflow: visible;
+  background-image:
+    radial-gradient(circle at 34% 30%, rgba(255,255,255,0.22), rgba(255,255,255,0) 46%),
+    radial-gradient(circle at 66% 78%, rgba(0,0,0,0.22), rgba(0,0,0,0) 58%),
+    url("data:image/svg+xml;utf8,<svg xmlns='http://www.w3.org/2000/svg' width='90' height='90'><filter id='f'><feTurbulence type='fractalNoise' baseFrequency='1.1' numOctaves='3' stitchTiles='stitch'/><feColorMatrix values='0 0 0 0 1 0 0 0 0 1 0 0 0 0 1 0 0 0 0.28 0'/></filter><rect width='100%' height='100%' filter='url(%23f)'/></svg>");
+  box-shadow: 0 5px 9px rgba(70,45,25,0.28);
+}
+.gt-ornament[data-shape="ball"] { border-radius: 50%; }
+.gt-ornament[data-shape="egg"] { border-radius: 50% 50% 46% 46% / 42% 42% 58% 58%; }
+.gt-ornament[data-shape="cone"] { border-radius: 0; clip-path: polygon(50% 0, 94% 92%, 50% 100%, 6% 92%); box-shadow: none; }
+.gt-ornament[data-variant="0"] { background-color: #e1251b; }
+.gt-ornament[data-variant="1"] { background-color: #1f6b4f; }
+.gt-ornament[data-variant="2"] { background-color: #e88a1d; }
+.gt-ornament[data-variant="3"] { background-color: #f1c6c3; }
+.gt-ornament[data-variant="4"] { background-color: #d8962c; }
+.gt-ornament[data-variant="5"] { background-color: #27448f; }
+.gt-ornament[data-variant="6"] { background-color: #b5283a; }
+.gt-ornament[data-variant="7"] { background-color: #e7dcc8; }
+.gt-ornament[data-variant="8"] { background-color: #e0675a; }
+.gt-ornament[data-variant="9"] { background-color: #d89a9a; }
 .gt-ornament[data-variant] { animation: gt-hang 700ms cubic-bezier(.2,1.4,.4,1) both; }
 @keyframes gt-hang { from { transform: translate(-50%, -140%) scale(0.2); opacity: 0; } to { transform: translate(-50%, -50%) scale(1); opacity: 1; } }
 @media (prefers-reduced-motion: reduce) { .gt-ornament[data-variant] { animation: gt-fade 300ms both; } }
@@ -122,9 +155,10 @@ const CSS = `
 .gt-meter { height: 6px; border-radius: 3px; background: rgba(0,0,0,0.15); overflow: hidden; }
 .gt-meter > span { display: block; height: 100%; background: var(--gt-accent); }
 .gt-zone-label {
-  position: absolute; transform: translate(-50%, -50%); padding: 4px 12px; border-radius: 999px;
-  background: rgba(0,0,0,0.45); color: var(--gt-ink); border: 1px solid var(--gt-line);
-  font-family: var(--gt-font-display); cursor: pointer; white-space: nowrap;
+  position: absolute; transform: translate(-50%, -50%); padding: 3px 12px; border-radius: 999px;
+  background: rgba(239,233,225,0.92); color: #2a2622; border: 1px solid rgba(42,38,34,0.18);
+  font-family: var(--gt-font); font-weight: 500; letter-spacing: 0.14em; text-transform: uppercase;
+  cursor: pointer; white-space: nowrap;
 }
 
 /* Stars */
@@ -132,7 +166,7 @@ const CSS = `
 .gt-star-dot { width: 10px; height: 10px; border-radius: 50%; background: var(--gt-star); box-shadow: 0 0 10px 3px rgba(255, 244, 194, 0.55); }
 .gt-star[data-new="true"] .gt-star-dot { width: 16px; height: 16px; box-shadow: 0 0 18px 6px rgba(255, 244, 194, 0.9); }
 .gt-star-label { margin-top: 3px; font-size: 11px; white-space: nowrap; max-width: 110px; overflow: hidden; text-overflow: ellipsis; opacity: 0.85; }
-.gt-sky { background: radial-gradient(ellipse at 50% 30%, var(--gt-sky-2), var(--gt-sky)); }
+.gt-sky { background: radial-gradient(ellipse at 50% 30%, var(--gt-sky-2), var(--gt-sky)); color: var(--gt-sky-ink); --gt-ink: var(--gt-sky-ink); --gt-ink-soft: rgba(243, 236, 226, 0.7); --gt-line: rgba(243, 236, 226, 0.2); }
 
 /* Opening: script written onto dark green */
 .gt-intro {
@@ -147,7 +181,7 @@ const CSS = `
   from { opacity: 0; filter: blur(3px); transform: translateY(0.08em); }
   to { opacity: 1; filter: blur(0); transform: none; }
 }
-.gt-intro-skip { font-family: var(--gt-font); color: var(--gt-intro-ink); border-color: rgba(246,238,221,0.35); }
+.gt-intro-skip { font-family: var(--gt-font); color: var(--gt-intro-ink); border-color: var(--gt-line); }
 .gt-intro-dot { width: 7px; height: 7px; border-radius: 50%; background: var(--gt-intro-ink); opacity: 0.3; transition: opacity 0.4s; }
 .gt-intro-dot[data-on="true"] { opacity: 0.9; }
 .gt-intro-hint { font-family: var(--gt-font); font-size: var(--gt-size-s); transition: opacity 0.6s; }

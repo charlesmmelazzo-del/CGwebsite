@@ -219,13 +219,13 @@ export default forwardRef<PanZoomHandle, {
         {children(view.scale)}
       </div>
       {controls && <div className="absolute right-2 bottom-2 z-10 flex flex-col gap-1.5">
-        <button type="button" className="gt-btn gt-btn-small bg-black/50" onClick={() => glide(clamp({ ...view, scale: view.scale * 1.5, tx: size.w / 2 - ((size.w / 2 - view.tx) / view.scale) * view.scale * 1.5, ty: size.h / 2 - ((size.h / 2 - view.ty) / view.scale) * view.scale * 1.5 }))} aria-label={COPY.zoomIn}>
+        <button type="button" className="gt-btn gt-btn-small bg-[var(--gt-surface)]" onClick={() => glide(clamp({ ...view, scale: view.scale * 1.5, tx: size.w / 2 - ((size.w / 2 - view.tx) / view.scale) * view.scale * 1.5, ty: size.h / 2 - ((size.h / 2 - view.ty) / view.scale) * view.scale * 1.5 }))} aria-label={COPY.zoomIn}>
           +
         </button>
-        <button type="button" className="gt-btn gt-btn-small bg-black/50" onClick={() => glide(clamp({ ...view, scale: view.scale / 1.5, tx: size.w / 2 - ((size.w / 2 - view.tx) / view.scale) * (view.scale / 1.5), ty: size.h / 2 - ((size.h / 2 - view.ty) / view.scale) * (view.scale / 1.5) }))} aria-label={COPY.zoomOut}>
+        <button type="button" className="gt-btn gt-btn-small bg-[var(--gt-surface)]" onClick={() => glide(clamp({ ...view, scale: view.scale / 1.5, tx: size.w / 2 - ((size.w / 2 - view.tx) / view.scale) * (view.scale / 1.5), ty: size.h / 2 - ((size.h / 2 - view.ty) / view.scale) * (view.scale / 1.5) }))} aria-label={COPY.zoomOut}>
           −
         </button>
-        <button type="button" className="gt-btn gt-btn-small bg-black/50" onClick={fit}>
+        <button type="button" className="gt-btn gt-btn-small bg-[var(--gt-surface)]" onClick={fit}>
           {COPY.resetView}
         </button>
       </div>}
