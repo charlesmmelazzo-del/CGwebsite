@@ -6,7 +6,7 @@ import { COPY } from "./copy";
 import { emailsAreTest, siteOrigin } from "./access";
 import { notifyAdminRelease, sendConfirmation, sendReleaseThanks, sendReminder, type EmailCtx } from "./email";
 import { pledgeNeedsModeration } from "./filter";
-import { placeOrnaments, starPosition, zoneBands, zoneCounts } from "./layout";
+import { placeOrnaments, starPosition } from "./layout";
 import {
   acceptsClaims, capReached, counters, dueDateFor, extendedDueDate, isOngoing, isPublicStar, makeCode, meter, reminderAtFor,
   spotsLeft, sweepAction, takesSpot,
@@ -107,7 +107,9 @@ export function buildState(all: Data, mode: TreeMode, now = Date.now()): TreeSta
   const most = Math.max(0, ...Array.from(copies.values()));
   for (let k = 0; k < most; k++) for (const o of placed) if (k < copies.get(o.id)!) slots.push({ id: `${o.id}#${k}`, opp: o, copy: k });
   const positions = placeOrnaments(
-    slots.map((s) => ({ id: s.id, zone: s.opp.treeZone ?? s.opp.type, x: s.copy === 0 ? s.opp.treeX : null, y: s.copy === 0 ? s.opp.treeY : null }))
+    slots.map((s) => ({ id: s.id, zone: s.opp.treeZone ?? s.opp.type, x: s.copy === 0 ? s.opp.treeX : null, y: s.copy === 0 ? s.opp.treeY : null })),
+    // Every kind is mixed across the whole tree; an icon on each ornament says which it is.
+    { mixed: true }
   );
 
   const opportunities: PublicOpportunity[] =
@@ -182,7 +184,8 @@ export function buildState(all: Data, mode: TreeMode, now = Date.now()): TreeSta
     opportunities,
     stars,
     ornaments,
-    zones: zoneBands(zoneCounts(slots.map((s) => ({ zone: s.opp.treeZone ?? s.opp.type })))),
+    // Mixed layout: no bands, so no zone labels on the tree.
+    zones: [],
     counters: counters(d.pledges, oppById),
     defaultDropoff: d.settings.defaultDropoff,
     contactEmail: d.settings.contactEmail,

@@ -4,11 +4,12 @@
 // Drawn from data: the outline and zones come from lib/givingTree/layout, each
 // ornament sits at the position the server worked out for it.
 
-import { forwardRef } from "react";
+import { forwardRef, useRef } from "react";
 import { COPY } from "@/lib/givingTree/copy";
 import { LABEL_ROOM, TIERS, TREE, ZONES, halfWidthAt, zoneHalfWidth, type ZoneBand } from "@/lib/givingTree/layout";
 import type { OppType, PublicOpportunity, PublicOrnament } from "@/lib/givingTree/types";
 import PanZoom, { type PanZoomHandle } from "./PanZoom";
+import { TypeIcon } from "./icons";
 
 /** Tree units to content pixels. */
 export const UNIT = 10;
@@ -81,7 +82,7 @@ export function zoneRect(zone: OppType, zones: ZoneBand[] = ZONES) {
   return { x: (TREE.centerX - half) * UNIT, y: z.y0 * UNIT, w: half * 2 * UNIT, h: (z.y1 - z.y0) * UNIT };
 }
 
-export function Ornament({ o, at, dim, onOpen }: { o: PublicOpportunity; at: Drawn; dim: boolean; onOpen: () => void }) {
+export function Ornament({ o, at, dim, fresh, onOpen }: { o: PublicOpportunity; at: Drawn; dim: boolean; fresh: boolean; onOpen?: () => void }) {
   // Felt balls come in a few sizes; nothing is written on them (tap to read).
   const px = at.size * UNIT * (0.72 + hash(at.key.split(":")[0]) * 0.28);
   const shape = shapeOf(at.variant);
@@ -94,12 +95,79 @@ export function Ornament({ o, at, dim, onOpen }: { o: PublicOpportunity; at: Dra
       data-variant={at.variant}
       data-shape={shape}
       data-dim={dim ? "true" : "false"}
+      // Only an ornament that just appeared drops in: not every one, every time a view opens.
+      data-fresh={fresh ? "true" : "false"}
       tabIndex={-1}
       aria-hidden="true"
       title={o.title}
       style={{ left: at.x * UNIT, top: at.y * UNIT, width: w, height: px }}
       onClick={onOpen}
-    />
+    >
+      {/* What kind of giving it is: a present, a dollar bill or a heart. */}
+      <TypeIcon type={o.type} className="gt-ornament-icon" size={Math.max(8, px * (shape === "cone" ? 0.38 : 0.5))} />
+    </button>
+  );
+}
+
+/**
+ * The tree itself, at full size (TREE_W × TREE_H): trunk, branches, pot and
+ * ornaments. Drawn inside the zoomable tree view, and on the home screen as
+ * a picture (not interactive) that the tree view grows out of.
+ */
+export function TreeArt({
+  opportunities,
+  ornaments,
+  orgFilter = null,
+  typeFilter = null,
+  onOpen,
+}: {
+  opportunities: PublicOpportunity[];
+  ornaments?: PublicOrnament[];
+  orgFilter?: string | null;
+  typeFilter?: OppType | null;
+  onOpen?: (o: PublicOpportunity, at?: { x: number; y: number; size: number }) => void;
+}) {
+  const byId = new Map(opportunities.map((o) => [o.id, o]));
+  const drawn =
+    ornaments?.filter((a) => byId.has(a.oppId)) ??
+    opportunities.map((o, i) => ({ key: o.id, oppId: o.id, x: o.x, y: o.y, size: o.size, variant: i % 10 }));
+  const { out: limbs, threads } = branches(drawn);
+  const c = TREE.centerX;
+  const potTop = TREE.height - 9;
+  // Ornaments on the tree when this view first drew it don't drop in; new ones do.
+  const seen = useRef<Set<string> | null>(null);
+  if (!seen.current && drawn.length) seen.current = new Set(drawn.map((a) => a.key));
+  return (
+    <>
+      <div data-gt-tree-art="" aria-hidden="true" className="absolute left-0 top-0 pointer-events-none" style={{ width: TREE_W, height: TREE_H }} />
+      <svg width={TREE_W} height={TREE_H} viewBox={`0 0 ${TREE.width} ${TREE.height}`} className="absolute inset-0" aria-hidden="true">
+        {/* Brass hoops, back halves first so the trunk passes in front. */}
+        {hoops().map((h, i) => (
+          <path key={`hb${i}`} d={`M ${c - h.rx} ${h.cy} A ${h.rx} ${h.rx * 0.12} 0 0 1 ${c + h.rx} ${h.cy}`} fill="none" stroke="var(--gt-brass)" strokeWidth={0.45} opacity={0.7} />
+        ))}
+        {/* Trunk: a thin tapered stem. */}
+        <path d={`M ${c - 0.45} ${TIERS[0].top} L ${c + 0.45} ${TIERS[0].top} L ${c + 1.1} ${potTop} L ${c - 1.1} ${potTop} Z`} fill="var(--gt-trunk)" />
+        {limbs.map((l, i) => (
+          <path key={i} d={l.d} fill="none" stroke="var(--gt-trunk)" strokeWidth={l.w} strokeLinecap="round" />
+        ))}
+        {threads.map((t, i) => (
+          <line key={`t${i}`} x1={t.x} y1={t.y1} x2={t.x} y2={t.y2} stroke="var(--gt-thread)" strokeWidth={0.18} />
+        ))}
+        {hoops().map((h, i) => (
+          <path key={`hf${i}`} d={`M ${c - h.rx} ${h.cy} A ${h.rx} ${h.rx * 0.12} 0 0 0 ${c + h.rx} ${h.cy}`} fill="none" stroke="var(--gt-brass)" strokeWidth={0.5} />
+        ))}
+        {/* A felt ball on top instead of a star. */}
+        <circle cx={c} cy={TIERS[0].top - 1} r={3.6} fill="var(--gt-topper)" />
+        {/* The red pot. */}
+        <rect x={c - 8} y={potTop} width={16} height={9} fill="var(--gt-pot)" />
+        <ellipse cx={c} cy={potTop} rx={8} ry={1.4} fill="var(--gt-pot-top)" />
+      </svg>
+          {drawn.map((a) => {
+            const o = byId.get(a.oppId)!;
+            // Keyed by the pledge count too, so a fresh ongoing ornament hangs itself in.
+            return <Ornament key={a.key} o={o} at={a} fresh={!seen.current?.has(a.key)} dim={(!!orgFilter && o.orgId !== orgFilter) || (!!typeFilter && o.type !== typeFilter)} onOpen={onOpen ? () => onOpen(o, a) : undefined} />;
+          })}
+    </>
   );
 }
 
@@ -110,50 +178,20 @@ export default forwardRef<PanZoomHandle, {
   /** Bands for the zones in use; an unused zone gets no label. */
   zones?: ZoneBand[];
   orgFilter: string | null;
+  /** Show only this kind of ornament; the rest fade back. */
+  typeFilter?: OppType | null;
   onOpen: (o: PublicOpportunity, at?: { x: number; y: number; size: number }) => void;
   onZone: (zone: OppType) => void;
   overlay?: React.ReactNode;
   /** A list sheet covers the lower part of the view. */
   sheetOpen?: boolean;
-}>(function Tree({ opportunities, ornaments, zones = ZONES, orgFilter, onOpen, onZone, overlay, sheetOpen }, ref) {
-  const byId = new Map(opportunities.map((o) => [o.id, o]));
-  const drawn =
-    ornaments?.filter((a) => byId.has(a.oppId)) ??
-    opportunities.map((o, i) => ({ key: o.id, oppId: o.id, x: o.x, y: o.y, size: o.size, variant: i % 10 }));
-  const { out: limbs, threads } = branches(drawn);
-  const c = TREE.centerX;
-  const potTop = TREE.height - 9;
+}>(function Tree({ opportunities, ornaments, zones = ZONES, orgFilter, typeFilter = null, onOpen, onZone, overlay, sheetOpen }, ref) {
   return (
     <PanZoom ref={ref} width={TREE_W} height={TREE_H} maxFitScale={1.2} className="h-full w-full gt-tree-stage" label={COPY.treeTitle} overlay={overlay} loose={sheetOpen} controls={false}>
       {(scale) => (
         <>
-          <svg width={TREE_W} height={TREE_H} viewBox={`0 0 ${TREE.width} ${TREE.height}`} className="absolute inset-0" aria-hidden="true">
-            {/* Brass hoops, back halves first so the trunk passes in front. */}
-            {hoops().map((h, i) => (
-              <path key={`hb${i}`} d={`M ${c - h.rx} ${h.cy} A ${h.rx} ${h.rx * 0.12} 0 0 1 ${c + h.rx} ${h.cy}`} fill="none" stroke="var(--gt-brass)" strokeWidth={0.45} opacity={0.7} />
-            ))}
-            {/* Trunk: a thin tapered stem. */}
-            <path d={`M ${c - 0.45} ${TIERS[0].top} L ${c + 0.45} ${TIERS[0].top} L ${c + 1.1} ${potTop} L ${c - 1.1} ${potTop} Z`} fill="var(--gt-trunk)" />
-            {limbs.map((l, i) => (
-              <path key={i} d={l.d} fill="none" stroke="var(--gt-trunk)" strokeWidth={l.w} strokeLinecap="round" />
-            ))}
-            {threads.map((t, i) => (
-              <line key={`t${i}`} x1={t.x} y1={t.y1} x2={t.x} y2={t.y2} stroke="var(--gt-thread)" strokeWidth={0.18} />
-            ))}
-            {hoops().map((h, i) => (
-              <path key={`hf${i}`} d={`M ${c - h.rx} ${h.cy} A ${h.rx} ${h.rx * 0.12} 0 0 0 ${c + h.rx} ${h.cy}`} fill="none" stroke="var(--gt-brass)" strokeWidth={0.5} />
-            ))}
-            {/* A felt ball on top instead of a star. */}
-            <circle cx={c} cy={TIERS[0].top - 1} r={3.6} fill="var(--gt-topper)" />
-            {/* The red pot. */}
-            <rect x={c - 8} y={potTop} width={16} height={9} fill="var(--gt-pot)" />
-            <ellipse cx={c} cy={potTop} rx={8} ry={1.4} fill="var(--gt-pot-top)" />
-          </svg>
-          {drawn.map((a) => {
-            const o = byId.get(a.oppId)!;
-            // Keyed by the pledge count too, so a fresh ongoing ornament hangs itself in.
-            return <Ornament key={a.key} o={o} at={a} dim={!!orgFilter && o.orgId !== orgFilter} onOpen={() => onOpen(o, a)} />;
-          })}
+          <TreeArt opportunities={opportunities} ornaments={ornaments} orgFilter={orgFilter} typeFilter={typeFilter} onOpen={onOpen} />
+
           {/* Zone labels: readable when zoomed out, out of the way when zoomed in. */}
           {scale < 1.4 &&
             zones.map((z) => (

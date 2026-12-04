@@ -121,7 +121,8 @@ const CSS = `
 .gt-ornament[data-zone="gift"] { background: var(--gt-zone-gift); }
 .gt-ornament[data-zone="cash"] { background: var(--gt-zone-cash); }
 /* The stage the tree stands on: a warm plaster wall. */
-.gt-tree-stage { background: radial-gradient(ellipse at 50% 35%, var(--gt-stage), var(--gt-stage-2)); }
+/* The backdrop sits on the tab, not the tree view, so it stays put while the view grows in. */
+.gt-tree-tab { background: radial-gradient(ellipse at 50% 40%, var(--gt-stage), var(--gt-stage-2)); }
 
 /* Felt ornaments, in the art direction's colors. Ongoing drives change look
    after every pledge. No text on them: tap one to read it. */
@@ -133,6 +134,10 @@ const CSS = `
     url("data:image/svg+xml;utf8,<svg xmlns='http://www.w3.org/2000/svg' width='90' height='90'><filter id='f'><feTurbulence type='fractalNoise' baseFrequency='1.1' numOctaves='3' stitchTiles='stitch'/><feColorMatrix values='0 0 0 0 1 0 0 0 0 1 0 0 0 0 1 0 0 0 0.28 0'/></filter><rect width='100%' height='100%' filter='url(%23f)'/></svg>");
   box-shadow: 0 5px 9px rgba(70,45,25,0.28);
 }
+.gt-ornament-icon { color: rgba(255, 250, 243, 0.95); filter: drop-shadow(0 1px 1px rgba(0,0,0,0.25)); pointer-events: none; }
+.gt-ornament[data-shape="cone"] .gt-ornament-icon { margin-top: 30%; }
+/* Light felt gets a dark icon. */
+.gt-ornament[data-variant="3"] .gt-ornament-icon, .gt-ornament[data-variant="7"] .gt-ornament-icon { color: rgba(42, 38, 34, 0.78); filter: none; }
 .gt-ornament[data-shape="ball"] { border-radius: 50%; }
 .gt-ornament[data-shape="egg"] { border-radius: 50% 50% 46% 46% / 42% 42% 58% 58%; }
 .gt-ornament[data-shape="cone"] { border-radius: 0; clip-path: polygon(50% 0, 94% 92%, 50% 100%, 6% 92%); box-shadow: none; }
@@ -146,14 +151,25 @@ const CSS = `
 .gt-ornament[data-variant="7"] { background-color: #e7dcc8; }
 .gt-ornament[data-variant="8"] { background-color: #e0675a; }
 .gt-ornament[data-variant="9"] { background-color: #d89a9a; }
-.gt-ornament[data-variant] { animation: gt-hang 700ms cubic-bezier(.2,1.4,.4,1) both; }
+.gt-ornament[data-fresh="true"] { animation: gt-hang 700ms cubic-bezier(.2,1.4,.4,1) both; }
 @keyframes gt-hang { from { transform: translate(-50%, -140%) scale(0.2); opacity: 0; } to { transform: translate(-50%, -50%) scale(1); opacity: 1; } }
-@media (prefers-reduced-motion: reduce) { .gt-ornament[data-variant] { animation: gt-fade 300ms both; } }
+@media (prefers-reduced-motion: reduce) { .gt-ornament[data-fresh="true"] { animation: gt-fade 300ms both; } }
 @keyframes gt-fade { from { opacity: 0; } to { opacity: 1; } }
 .gt-ornament[data-dim="true"] { opacity: 0.18; pointer-events: none; animation: none; }
 .gt-ornament-title { font-weight: 600; padding: 0 6%; word-break: break-word; }
 .gt-meter { height: 6px; border-radius: 3px; background: rgba(0,0,0,0.15); overflow: hidden; }
 .gt-meter > span { display: block; height: 100%; background: var(--gt-accent); }
+/* The key under the tree: each icon, and a tap-to-filter chip. */
+.gt-legend { border-top: 1px solid var(--gt-line); background: var(--gt-bg); }
+.gt-chip {
+  display: inline-flex; align-items: center; gap: 6px; min-height: 36px; padding: 0 12px; border-radius: 999px;
+  border: 1px solid var(--gt-line); background: var(--gt-surface); color: var(--gt-ink);
+  font-size: var(--gt-size-s); font-weight: 500; white-space: nowrap; cursor: pointer;
+}
+.gt-chip[aria-pressed="true"] { background: var(--gt-ink); color: var(--gt-bg); border-color: var(--gt-ink); }
+.gt-chip-icon { display: inline-flex; align-items: center; justify-content: center; width: 24px; height: 24px; border-radius: 50%; background: var(--gt-accent); color: var(--gt-accent-ink); }
+.gt-chip-icon[data-type="cash"] { background: #1f6b4f; }
+.gt-chip-icon[data-type="volunteer"] { background: #27448f; }
 .gt-zone-label {
   position: absolute; transform: translate(-50%, -50%); padding: 3px 12px; border-radius: 999px;
   background: rgba(239,233,225,0.92); color: #2a2622; border: 1px solid rgba(42,38,34,0.18);
@@ -174,13 +190,26 @@ const CSS = `
   display: flex; align-items: center; justify-content: center; padding: 56px 24px 96px;
   background: var(--gt-intro-bg); color: var(--gt-intro-ink);
 }
-.gt-intro-panel { max-width: 34rem; width: 100%; }
+/* Panels stack in one spot: the old one is wiped away as the new one is revealed. */
+.gt-intro-stack { display: grid; width: 100%; max-width: 34rem; }
+.gt-intro-panel { grid-area: 1 / 1; width: 100%; display: flex; align-items: center; justify-content: center; }
 .gt-written { font-size: clamp(25px, 6.6vw, 38px); line-height: 1.35; text-align: center; }
-.gt-ink { display: inline-block; opacity: 0; animation: gt-ink 0.55s ease-out both; }
-@keyframes gt-ink {
-  from { opacity: 0; filter: blur(3px); transform: translateY(0.08em); }
-  to { opacity: 1; filter: blur(0); transform: none; }
+/* The film wipe, following the gust left to right. */
+@keyframes gt-wipe-in { from { clip-path: inset(-20% 100% -20% 0); } to { clip-path: inset(-20% 0 -20% 0); } }
+@keyframes gt-wipe-out { from { clip-path: inset(-20% 0 -20% 0); } to { clip-path: inset(-20% 0 -20% 100%); } }
+.gt-fade-in { animation: gt-fade 400ms both; }
+/* A gust of blowing snow: a bright haze and wind-streaked flakes, crossing
+   the screen in well under a second. */
+.gt-gust {
+  position: absolute; top: -10%; bottom: -10%; left: 0; width: 70%; pointer-events: none; z-index: 5;
+  animation-name: gt-gust; animation-timing-function: linear; animation-fill-mode: both;
 }
+@keyframes gt-gust { from { transform: translateX(-100%); } to { transform: translateX(143%); } }
+.gt-gust-haze {
+  position: absolute; inset: 0;
+  background: linear-gradient(90deg, rgba(255,255,255,0) 0%, rgba(255,255,255,0.75) 32%, rgba(255,255,255,0.97) 50%, rgba(255,255,255,0.75) 68%, rgba(255,255,255,0) 100%);
+}
+.gt-flake { position: absolute; border-radius: 999px; background: #fff; box-shadow: 0 0 3px rgba(150,130,110,0.35); transform: rotate(-8deg); }
 .gt-intro-skip { font-family: var(--gt-font); color: var(--gt-intro-ink); border-color: var(--gt-line); }
 .gt-intro-dot { width: 7px; height: 7px; border-radius: 50%; background: var(--gt-intro-ink); opacity: 0.3; transition: opacity 0.4s; }
 .gt-intro-dot[data-on="true"] { opacity: 0.9; }
@@ -188,10 +217,17 @@ const CSS = `
 
 /* Home: a background image or logo, and two ways in */
 .gt-home {
-  height: 100%; display: flex; flex-direction: column; align-items: center; justify-content: center;
-  gap: 28px; padding: 24px; text-align: center;
+  height: 100%; display: flex; flex-direction: column; align-items: center; justify-content: space-between;
+  gap: 16px; padding: 16px 24px max(24px, env(safe-area-inset-bottom)); text-align: center;
   background: var(--gt-intro-bg) var(--gt-home-image, none) center / cover no-repeat; color: var(--gt-intro-ink);
 }
+.gt-home-tree { background: radial-gradient(ellipse at 50% 40%, var(--gt-stage), transparent 70%); }
+/* The tree view grows out of the home picture (GivingTreeTemplate): hidden
+   for the two frames before it starts, toolbar and key fading in around it. */
+[data-growing="true"] .gt-tree-view { visibility: hidden; }
+[data-growing="true"] .gt-chrome { opacity: 0; }
+.gt-chrome { animation: gt-fade 500ms 250ms both; }
+@media (prefers-reduced-motion: reduce) { .gt-chrome { animation: none; } }
 .gt-home-actions { width: 100%; max-width: 340px; display: flex; flex-direction: column; gap: 12px; }
 .gt-home .gt-btn { min-height: 56px; font-size: var(--gt-size-l); }
 

@@ -6,6 +6,7 @@
 // a keyboard or a screen reader.
 
 import { useEffect, useRef } from "react";
+import { TypeIcon } from "./icons";
 import { COPY } from "@/lib/givingTree/copy";
 import { money } from "@/lib/givingTree/rules";
 import type { OppType, PublicOpportunity, PublicOrg } from "@/lib/givingTree/types";
@@ -44,7 +45,9 @@ export default function ZoneList({
           {opportunities.map((o) => (
             <li key={o.id}>
               <button type="button" className="w-full text-left px-2 py-2.5 rounded-lg hover:bg-black/5 flex gap-3 items-start" onClick={() => onOpen(o)}>
-                <span aria-hidden="true" className="mt-1 h-3.5 w-3.5 shrink-0 rounded-full gt-ornament !static !transform-none !border !shadow-none" data-zone={o.zone} />
+                <span aria-hidden="true" className="gt-chip-icon shrink-0" data-type={o.type}>
+                  <TypeIcon type={o.type} size={16} />
+                </span>
                 <span className="min-w-0">
                   <span className="block font-semibold">{o.title}</span>
                   <span className="block gt-small gt-muted">
