@@ -32,7 +32,7 @@ function deleteStorageImage(url: string) {
   }).catch(() => {});
 }
 
-export type ItemType = "text" | "image" | "form" | "instagram";
+export type ItemType = "text" | "image" | "form" | "instagram" | "mailing-list";
 
 const EMPTY_TEXT: Omit<CarouselTextItem, "id"> = {
   type: "text", order: 0, active: true, text: "", alignment: "center",
@@ -73,6 +73,7 @@ const ADD_TYPE_LABELS: Record<ItemType, string> = {
   text: "Text Slide",
   image: "Image Slide",
   form: "Form Slide",
+  "mailing-list": "Mailing List Signup",
   instagram: "Instagram Slide",
 };
 
@@ -164,7 +165,9 @@ function SortableCard({
           <button {...attributes} {...listeners} className="text-gray-300 hover:text-gray-500 cursor-grab active:cursor-grabbing touch-none">
             <GripVertical size={14} />
           </button>
-          <span className="text-xs tracking-widest uppercase text-gray-400">{item.type}</span>
+          <span className="text-xs tracking-widest uppercase text-gray-400">
+            {item.type === "form" && item.purpose === "mailing-list" ? "Mailing List Signup" : item.type}
+          </span>
         </div>
         <div className="flex items-center gap-2">
           <button
@@ -405,24 +408,28 @@ function SortableCard({
                   </div>
                 </>
               )}
-              <div className="border-t border-gray-100 pt-3">
-                <p className={labelCls + " !mb-2"}>Fields</p>
-                {f.fields.map((field) => (
-                  <div key={field.id} className="flex items-center gap-2 mb-1.5">
-                    <input type="text" value={field.label} onChange={(e) => onUpdateFormFieldDef(item.id, field.id, "label", e.target.value)} placeholder="Label" className="flex-1 bg-white border border-gray-200 text-gray-700 text-xs px-2 py-1 outline-none rounded-sm" />
-                    <select value={field.type} onChange={(e) => onUpdateFormFieldDef(item.id, field.id, "type", e.target.value)} className="bg-white border border-gray-200 text-gray-500 text-xs px-2 py-1 outline-none rounded-sm">
-                      <option value="text">Text</option>
-                      <option value="email">Email</option>
-                      <option value="phone">Phone</option>
-                      <option value="textarea">Textarea</option>
-                    </select>
-                    <button onClick={() => onRemoveFormField(item.id, field.id)} className="text-gray-300 hover:text-red-500"><Trash2 size={12} /></button>
-                  </div>
-                ))}
-                <button onClick={() => onAddFormField(item.id)} className="text-xs text-gray-400 hover:text-[#C97D5A] flex items-center gap-1 mt-1 transition-colors">
-                  <Plus size={11} /> Add field
-                </button>
-              </div>
+              {f.purpose === "mailing-list" ? (
+                <p className="text-xs text-gray-500">Email signups appear in Email List under “Asked to hear from us”.</p>
+              ) : (
+                <div className="border-t border-gray-100 pt-3">
+                  <p className={labelCls + " !mb-2"}>Fields</p>
+                  {f.fields.map((field) => (
+                    <div key={field.id} className="flex items-center gap-2 mb-1.5">
+                      <input type="text" value={field.label} onChange={(e) => onUpdateFormFieldDef(item.id, field.id, "label", e.target.value)} placeholder="Label" className="flex-1 bg-white border border-gray-200 text-gray-700 text-xs px-2 py-1 outline-none rounded-sm" />
+                      <select value={field.type} onChange={(e) => onUpdateFormFieldDef(item.id, field.id, "type", e.target.value)} className="bg-white border border-gray-200 text-gray-500 text-xs px-2 py-1 outline-none rounded-sm">
+                        <option value="text">Text</option>
+                        <option value="email">Email</option>
+                        <option value="phone">Phone</option>
+                        <option value="textarea">Textarea</option>
+                      </select>
+                      <button onClick={() => onRemoveFormField(item.id, field.id)} className="text-gray-300 hover:text-red-500"><Trash2 size={12} /></button>
+                    </div>
+                  ))}
+                  <button onClick={() => onAddFormField(item.id)} className="text-xs text-gray-400 hover:text-[#C97D5A] flex items-center gap-1 mt-1 transition-colors">
+                    <Plus size={11} /> Add field
+                  </button>
+                </div>
+              )}
               <input type="text" value={f.submitLabel} onChange={(e) => patch({ submitLabel: e.target.value } as Partial<CarouselFormItem>)} placeholder="Submit button label" className={inputCls} />
             </div>
           );
@@ -557,7 +564,7 @@ function InstagramSlideEditor({
 export default function CarouselEditor({
   items,
   onChange,
-  allowedTypes = ["text", "image", "form", "instagram"],
+  allowedTypes = ["text", "image", "form", "instagram", "mailing-list"],
   enableScheduling = true,
 }: {
   items: CarouselItem[];
@@ -582,7 +589,17 @@ export default function CarouselEditor({
     if (addType === "text")           item = { ...EMPTY_TEXT,      id, order: items.length };
     else if (addType === "image")     item = { ...EMPTY_IMAGE,     id, order: items.length };
     else if (addType === "instagram") item = { ...EMPTY_INSTAGRAM, id, order: items.length };
-    else                              item = { ...EMPTY_FORM, formId: `form-${id}`, id, order: items.length };
+    else if (addType === "mailing-list") {
+      item = {
+        ...EMPTY_FORM, id, order: items.length, formId: `form-${id}`, purpose: "mailing-list",
+        title: "Join the Common Good mailing list",
+        description: "Get emails about seasonal menus, pop-ups, and events at Common Good.",
+        fields: [{ id: "email", label: "Email address", type: "email", required: true }],
+        submitLabel: "Sign me up",
+      };
+    } else {
+      item = { ...EMPTY_FORM, formId: `form-${id}`, id, order: items.length };
+    }
     onChange([...items, item]);
   }
 
