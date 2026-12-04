@@ -604,3 +604,93 @@ h1.pp-band { padding-bottom: 0.6rem; }
 .pp-tabs { scrollbar-width: none; }
 .pp-tabs::-webkit-scrollbar { display: none; }
 @media (prefers-reduced-motion: reduce) { .pp-level-in, .pp-level-back { animation: none; } }
+
+/* ─── Notification opt-in card (src/components/notify/NotifyPrompt.tsx) ──── */
+.cg-notify {
+  position: fixed;
+  z-index: 9000;
+  left: 0;
+  right: 0;
+  bottom: 0;
+  padding: 22px 22px calc(22px + env(safe-area-inset-bottom));
+  background: #1A1F17;
+  color: #EDE6D6;
+  border-top: 1px solid rgba(237, 230, 214, 0.14);
+  border-radius: 18px 18px 0 0;
+  box-shadow: 0 -18px 50px rgba(0, 0, 0, 0.45);
+  font-family: var(--font-body);
+  animation: cgNotifyIn 0.42s cubic-bezier(0.2, 0.8, 0.2, 1) both;
+}
+.cg-notify--out { animation: cgNotifyOut 0.26s ease-in both; }
+@media (min-width: 768px) {
+  .cg-notify {
+    left: auto;
+    right: 28px;
+    bottom: 28px;
+    width: 400px;
+    padding: 24px;
+    border: 1px solid rgba(237, 230, 214, 0.14);
+    border-radius: 14px;
+    box-shadow: 0 24px 60px rgba(0, 0, 0, 0.5);
+  }
+}
+@keyframes cgNotifyIn  { from { transform: translateY(110%); opacity: 0; } to { transform: translateY(0); opacity: 1; } }
+@keyframes cgNotifyOut { from { transform: translateY(0); opacity: 1; } to { transform: translateY(110%); opacity: 0; } }
+body[data-zone] .cg-notify { display: none; }
+
+.cg-notify__badge {
+  display: inline-flex; align-items: center; justify-content: center; flex-shrink: 0;
+  width: 44px; height: 44px; border-radius: 9999px;
+  color: #C97D5A; border: 1px solid rgba(201, 125, 90, 0.55); background: rgba(201, 125, 90, 0.08);
+}
+.cg-notify__title {
+  font-family: var(--font-display);
+  font-size: 1.5rem;
+  line-height: 1.15;
+  letter-spacing: 0.01em;
+}
+.cg-notify__body { font-size: 0.875rem; line-height: 1.6; color: rgba(237, 230, 214, 0.72); }
+.cg-notify__btn {
+  display: inline-flex; align-items: center; justify-content: center; gap: 8px;
+  padding: 11px 18px; min-height: 44px;
+  background: #C97D5A; color: #fff; border-radius: 3px;
+  font-size: 0.72rem; letter-spacing: 0.16em; text-transform: uppercase;
+  transition: background 0.2s ease;
+}
+.cg-notify__btn:hover:not(:disabled) { background: #b86d4a; }
+.cg-notify__btn:disabled { opacity: 0.6; }
+.cg-notify__ghost {
+  padding: 11px 6px; min-height: 44px;
+  font-size: 0.72rem; letter-spacing: 0.16em; text-transform: uppercase;
+  color: rgba(237, 230, 214, 0.6);
+}
+.cg-notify__ghost:hover { color: #EDE6D6; }
+.cg-notify__link {
+  display: block; margin-top: 12px; font-size: 0.75rem;
+  color: rgba(237, 230, 214, 0.5); text-decoration: underline; text-underline-offset: 3px;
+}
+.cg-notify__link:hover { color: #EDE6D6; }
+.cg-notify__or {
+  margin-top: 18px; font-size: 0.65rem; letter-spacing: 0.2em; text-transform: uppercase;
+  color: rgba(237, 230, 214, 0.45); display: flex; align-items: center; gap: 12px;
+}
+.cg-notify__or::before, .cg-notify__or::after { content: ""; flex: 1; height: 1px; background: rgba(237, 230, 214, 0.14); }
+.cg-notify__input {
+  flex: 1; min-width: 0; min-height: 44px; padding: 0 12px;
+  background: rgba(237, 230, 214, 0.06); color: #EDE6D6;
+  border: 1px solid rgba(237, 230, 214, 0.18); border-radius: 3px;
+  font-size: 16px; /* 16px keeps iPhone from zooming in */
+  outline: none;
+}
+.cg-notify__input:focus { border-color: rgba(201, 125, 90, 0.8); }
+.cg-notify__input::placeholder { color: rgba(237, 230, 214, 0.35); }
+.cg-notify__steps { margin-top: 16px; display: grid; gap: 10px; }
+.cg-notify__steps li { display: flex; align-items: center; gap: 12px; font-size: 0.875rem; line-height: 1.4; color: rgba(237, 230, 214, 0.85); }
+.cg-notify__steps li > span {
+  display: inline-flex; align-items: center; justify-content: center; flex-shrink: 0;
+  width: 24px; height: 24px; border-radius: 9999px; font-size: 0.72rem;
+  color: #C97D5A; border: 1px solid rgba(201, 125, 90, 0.5);
+}
+.cg-notify__steps b { color: #EDE6D6; font-weight: 500; }
+.cg-notify__glyph { display: inline-block; width: 17px; height: 17px; vertical-align: -3px; margin: 0 2px; color: #4A9EFF; }
+.cg-notify__error { margin-top: 10px; font-size: 0.8rem; color: #E8A48A; }

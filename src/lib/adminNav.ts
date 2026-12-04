@@ -1,6 +1,6 @@
 import {
   Home, UtensilsCrossed, Coffee, Calendar, CalendarCheck, Users, ShoppingBag,
-  BookOpen, Sparkles, Settings, type LucideIcon,
+  BookOpen, Sparkles, Settings, Bell, type LucideIcon,
 } from "lucide-react";
 
 /**
@@ -116,12 +116,23 @@ export const GENERAL_PANEL: AdminPanel = {
   ],
 };
 
+/**
+ * Website notifications: write one and send it to every guest who turned them
+ * on (src/app/admin/notifications). Separate from Passport, whose member
+ * notifications (personal and global) come from the Bible.
+ */
+export const NOTIFICATIONS_PANEL: AdminPanel = {
+  key: "notifications", label: "Notifications", icon: Bell,
+  desc: "Send a phone notification to guests who opted in on the website",
+  tabs: [{ href: "/admin/notifications", label: "Send & History" }],
+};
+
 /** The tabs of a panel this person may see. */
 export function visibleTabs(panel: AdminPanel, isOwner: boolean): AdminTab[] {
   return panel.tabs.filter((t) => isOwner || !t.ownerOnly);
 }
 
-export const ALL_PANELS: AdminPanel[] = [...PAGE_PANELS, GENERAL_PANEL];
+export const ALL_PANELS: AdminPanel[] = [...PAGE_PANELS, NOTIFICATIONS_PANEL, GENERAL_PANEL];
 
 function matches(pathname: string, href: string) {
   return pathname === href || pathname.startsWith(href + "/");

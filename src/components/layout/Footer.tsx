@@ -1,4 +1,5 @@
 import Link from "next/link";
+import NotifyFooterButton from "@/components/notify/NotifyFooterButton";
 import Image from "next/image";
 import { SITE_SETTINGS } from "@/lib/constants";
 import { Phone, Mail, MapPin } from "lucide-react";
@@ -64,7 +65,8 @@ export default function Footer({ config, settings, logoUrl, showReserve = false 
               into rather than another page of the site.
             */}
             {/* Passport sits beside it, with its own switch (Admin → Header & Footer). */}
-            {(config.showPopupLink !== false || config.showPassportLink !== false) && (
+            {/* "Get notified" reopens the notifications card (src/components/notify/NotifyPrompt.tsx). */}
+            {(
               <div className="mt-1 flex flex-wrap justify-center gap-2">
                 {config.showPopupLink !== false && (
                   <Link
@@ -84,6 +86,7 @@ export default function Footer({ config, settings, logoUrl, showReserve = false 
                     Passport
                   </Link>
                 )}
+                <NotifyFooterButton color={text} borderColor={`${muted}70`} />
               </div>
             )}
           </div>

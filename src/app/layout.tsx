@@ -5,6 +5,7 @@ import "./globals.css";
 import Header from "@/components/layout/Header";
 import Footer from "@/components/layout/Footer";
 import ZoneWatcher from "@/components/layout/ZoneWatcher";
+import NotifyPrompt from "@/components/notify/NotifyPrompt";
 import { getSiteConfig, getSiteSettings, getFontCSS } from "@/lib/siteconfig";
 import { SITE_URL } from "@/lib/constants";
 import { buildBusinessJsonLd } from "@/lib/structuredData";
@@ -45,6 +46,10 @@ export const metadata: Metadata = {
     type: "website",
     locale: "en_US",
   },
+  // Home-screen install (needed for notifications on iPhone): see src/app/site.webmanifest.
+  manifest: "/site.webmanifest",
+  appleWebApp: { capable: true, title: "Common Good", statusBarStyle: "black" },
+  icons: { apple: "/icons/apple-touch-icon.png" },
   twitter: {
     card: "summary_large_image",
     title: "Common Good Cocktail House",
@@ -112,6 +117,7 @@ export default async function RootLayout({
         `}</style>
         <main id="cg-main">{children}</main>
         <Footer config={footer} settings={settings} logoUrl={header.logoUrl} showReserve={showReserve} />
+        <NotifyPrompt />
       </body>
     </html>
   );
