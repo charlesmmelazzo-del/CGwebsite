@@ -13,11 +13,13 @@
 // Coming soon (comingSoonOf / scheduleTabs): a tab with a launch date in the future shows as a preview with the date;
 // on the day it becomes a normal tab and the tab it replaces disappears, with nobody touching the website.
 
-import type { BarTabConfig, BarSection, ComposedBarTab, MenuTab } from "@/types";
+import type { BarTabConfig, BarSection, ComposedBarTab, MenuItem, MenuTab } from "@/types";
 
 export interface FeedPrice { label: string | null; price: number }
-export interface FeedItem { id: string; name: string; description: string; prices: FeedPrice[]; ordinal: number; out?: boolean }
-export interface FeedSection { id: string; name: string; parent: string | null; ordinal: number; items: FeedItem[] }
+/** The Bible's printed-menu words for a cocktail on Toast (matched by the Bible), and its photo version. */
+export interface FeedCard { cocktail_id: number; tag_line: string; flavor: string; ingredients: string; notable_notes: string; photo: string | null }
+export interface FeedItem { id: string; name: string; description: string; prices: FeedPrice[]; ordinal: number; out?: boolean; hidden?: boolean; card?: FeedCard }
+export interface FeedSection { id: string; name: string; parent: string | null; ordinal: number; hidden?: boolean; items: FeedItem[] }
 export interface FeedMenu { id: string; name: string; prices_withheld: boolean; ordinal: number; sections: FeedSection[] }
 export interface BarFeed { updated_at: string | null; menu_read_at: string | null; menus: FeedMenu[] }
 
@@ -48,9 +50,14 @@ export function sanitizeFeed(raw: unknown): BarFeed | null {
           .filter((p): p is { label?: unknown; price: number } => !!p && typeof p === "object" && typeof (p as { price?: unknown }).price === "number" && (p as { price: number }).price > 0 && (p as { price: number }).price < 10000)
           .slice(0, 6)
           .map((p) => ({ label: str(p.label, 30) || null, price: Math.round(p.price * 100) / 100 }));
-        items.push({ id: io.id, name: str(io.name, 100), description: str(io.description, 600), prices, ordinal: typeof io.ordinal === "number" ? io.ordinal : items.length, out: io.out === true });
+        const co = io.card && typeof io.card === "object" && !withheld ? (io.card as Record<string, unknown>) : null;
+        const card: FeedCard | undefined = co && typeof co.cocktail_id === "number" ? {
+          cocktail_id: co.cocktail_id, tag_line: str(co.tag_line, 400), flavor: str(co.flavor, 200), ingredients: str(co.ingredients, 600),
+          notable_notes: str(co.notable_notes, 2000), photo: typeof co.photo === "string" && /^[0-9a-f]{4,32}$/i.test(co.photo) ? co.photo : null,
+        } : undefined;
+        items.push({ id: io.id, name: str(io.name, 100), description: str(io.description, 600), prices, ordinal: typeof io.ordinal === "number" ? io.ordinal : items.length, out: io.out === true, hidden: io.hidden === true, ...(card ? { card } : {}) });
       }
-      sections.push({ id: so.id, name: str(so.name, 80), parent: idOk(so.parent, "s") ? so.parent : null, ordinal: typeof so.ordinal === "number" ? so.ordinal : sections.length, items });
+      sections.push({ id: so.id, name: str(so.name, 80), parent: idOk(so.parent, "s") ? so.parent : null, ordinal: typeof so.ordinal === "number" ? so.ordinal : sections.length, hidden: so.hidden === true, items });
     }
     menus.push({ id: mo.id, name: str(mo.name, 80), prices_withheld: withheld, ordinal: typeof mo.ordinal === "number" ? mo.ordinal : menus.length, sections });
   }
@@ -90,7 +97,7 @@ export function photoLookup(cards: { title: string; carouselImageUrl?: string; i
 }
 
 /** Build one "Live from Toast" tab. A null feed gives an empty tab (the page keeps the last good feed, so that's rare). */
-export function composeBarTab(cfg: BarTabConfig | null | undefined, feed: BarFeed | null, photos?: PhotoLookup): ComposedBarTab {
+export function composeBarTab(cfg: BarTabConfig | null | undefined, feed: BarFeed | null, photos?: PhotoLookup, { staged = false }: { staged?: boolean } = {}): ComposedBarTab {
   const showPrices = cfg?.showPrices !== false;
   const outMode = cfg?.outOfStock ?? "tag";
   if (!feed) return { sections: [], itemCount: 0, collapsed: false, showPrices, pricesWithheld: false, updatedAt: null };
@@ -100,9 +107,10 @@ export function composeBarTab(cfg: BarTabConfig | null | undefined, feed: BarFee
   let withheld = false;
   for (const { section, menu } of sourcedSections(cfg, feed)) {
     if (hiddenS.has(section.id) || (section.parent && hiddenS.has(section.parent))) continue;
+    if (section.hidden && !staged) continue;
     if (menu.prices_withheld) withheld = true;
     const items = section.items
-      .filter((it) => !hiddenI.has(it.id) && !(it.out && outMode === "hide"))
+      .filter((it) => !hiddenI.has(it.id) && !(it.out && outMode === "hide") && !(it.hidden && !staged))
       .map((it) => ({
         id: it.id,
         name: it.name,
@@ -123,6 +131,48 @@ export function composeBarTab(cfg: BarTabConfig | null | undefined, feed: BarFee
   const itemCount = sections.reduce((n, s) => n + s.items.length, 0);
   const collapsed = typeof cfg?.collapsed === "boolean" ? cfg.collapsed : itemCount > 20;
   return { sections, itemCount, collapsed, showPrices, pricesWithheld: withheld, updatedAt: feed.menu_read_at };
+}
+
+// ── Photo cards from Toast ───────────────────────────────────────────────────
+
+/**
+ * A "Live from Toast" section shown as photo cards (the seasonal cocktails): Toast decides what's on it, its order, name
+ * and price; the Bible gives the words from the printed menu (tag line, flavor description, ingredients, notable notes)
+ * and its photo. Photo: the one picked in the website admin for that item, else the Bible's, else a card on the site
+ * with the same name. staged: show groups and items still hidden in Toast (a menu staged for its launch day).
+ */
+export function toastCardItems(tab: MenuTab, feed: BarFeed | null, byName: PhotoLookup = () => undefined, { staged = false }: { staged?: boolean } = {}): MenuItem[] {
+  if (!feed) return [];
+  const cfg = tab.live ?? {};
+  const showPrices = cfg.showPrices !== false;
+  const hiddenS = new Set(cfg.hiddenSections ?? []);
+  const hiddenI = new Set(cfg.hiddenItems ?? []);
+  const picked = cfg.photos ?? {};
+  const out: MenuItem[] = [];
+  const seen = new Set<string>();
+  for (const { section, menu } of sourcedSections(cfg, feed)) {
+    if (hiddenS.has(section.id) || (section.parent && hiddenS.has(section.parent)) || (section.hidden && !staged)) continue;
+    for (const it of section.items) {
+      if (seen.has(it.id) || hiddenI.has(it.id) || (it.hidden && !staged)) continue;
+      seen.add(it.id);
+      const c = it.card;
+      out.push({
+        id: `t-${tab.id}-${it.id}`,
+        tabId: tab.id,
+        title: it.name,
+        price: showPrices && !menu.prices_withheld ? priceText(it.prices) || undefined : undefined,
+        carouselImageUrl: picked[it.id] || (c?.photo ? `/api/menu-photo/${c.cocktail_id}?v=${c.photo}` : byName(it.name)),
+        alt: `${it.name} cocktail`,
+        tagLine: c?.tag_line || undefined,
+        tastingNotes: c?.flavor || undefined,
+        ingredients: c?.ingredients || it.description || undefined,
+        notableNotes: c?.notable_notes || undefined,
+        order: out.length,
+        active: true,
+      });
+    }
+  }
+  return out;
 }
 
 // ── Coming soon ──────────────────────────────────────────────────────────────

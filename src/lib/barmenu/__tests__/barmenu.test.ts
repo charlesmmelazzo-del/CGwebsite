@@ -1,6 +1,6 @@
 // npm run test:menu — Website menus: Toast text chapters, Bible cocktail cards and coming soon.
 import assert from "node:assert/strict";
-import { composeBarTab, comingSoonOf, launchAtFromDate, dateOfLaunch, sanitizeFeed, scheduleTabs, priceText, photoLookup } from "../compose";
+import { composeBarTab, comingSoonOf, launchAtFromDate, dateOfLaunch, sanitizeFeed, scheduleTabs, priceText, photoLookup, toastCardItems } from "../compose";
 import { bibleItems, sanitizeChapters } from "../bible";
 import type { MenuTab } from "@/types";
 
@@ -12,8 +12,12 @@ const raw = {
   menus: [
     { id: "m_aaaaaaaaaaaa", name: "Cocktail Hours", prices_withheld: false, ordinal: 0, sections: [
       { id: "s_000000000001", name: "Greatest Hits Cocktails", parent: null, ordinal: 0, items: [
-        { id: "i_000000000001", name: "Sipping Scholar", description: "High-Proof Bourbon Blend, 10yr Madeira", prices: [{ label: null, price: 16 }], ordinal: 0 },
+        { id: "i_000000000001", name: "Sipping Scholar", description: "High-Proof Bourbon Blend, 10yr Madeira", prices: [{ label: null, price: 16 }], ordinal: 0,
+          card: { cocktail_id: 77, tag_line: "Our opening-menu hit.", flavor: "[Boozy, Nutty]", ingredients: "High-Proof Bourbon Blend, 10yr Madeira, Amaro", notable_notes: "Fall 2018.", photo: "abcd1234" } },
         { id: "i_000000000002", name: "Turning Point Aviation", description: "Roku Gin", prices: [{ label: null, price: 15.5 }], ordinal: 1 },
+      ] },
+      { id: "s_000000000009", name: "Christmas Refreshing", parent: null, ordinal: 2, hidden: true, items: [
+        { id: "i_000000000009", name: "Holiday Doc", description: "Gin, Huckleberry", prices: [{ label: null, price: 15 }], ordinal: 0 },
       ] },
       { id: "s_000000000002", name: "House Classic Cocktails", parent: null, ordinal: 1, items: [
         { id: "i_000000000003", name: "Old Fashioned", description: "", prices: [{ label: null, price: 14 }], ordinal: 0 },
@@ -42,6 +46,24 @@ test("a feed that isn't one is refused", () => assert.equal(sanitizeFeed({ nope:
 test("a whole menu brings all its sections in Toast order", () => {
   const t = composeBarTab({ sources: ["m_aaaaaaaaaaaa"] }, feed);
   assert.deepEqual(t.sections.map((s) => s.heading), ["Greatest Hits Cocktails", "House Classic Cocktails"]);
+});
+test("a group hidden in Toast stays off, unless the section is staged (has a launch day)", () => {
+  assert.equal(composeBarTab({ sources: ["s_000000000009"] }, feed).itemCount, 0);
+  assert.equal(composeBarTab({ sources: ["s_000000000009"] }, feed, undefined, { staged: true }).itemCount, 1);
+});
+test("photo cards from Toast: Toast's name, order and price; the Bible's words and photo", () => {
+  const items = toastCardItems({ id: "gh", label: "Greatest Hits", order: 0, active: true, kind: "toast", live: { sources: ["s_000000000001"], display: "cards" } }, feed);
+  const s0 = items[0];
+  assert.equal(s0.title, "Sipping Scholar");
+  assert.equal(s0.price, "16");
+  assert.equal(s0.tagLine, "Our opening-menu hit.");
+  assert.equal(s0.tastingNotes, "[Boozy, Nutty]");
+  assert.equal(s0.ingredients, "High-Proof Bourbon Blend, 10yr Madeira, Amaro");
+  assert.equal(s0.notableNotes, "Fall 2018.");
+  assert.equal(s0.carouselImageUrl, "/api/menu-photo/77?v=abcd1234");
+  assert.equal(items[1].ingredients, "Roku Gin", "no Bible match: Toast's description is the ingredients line");
+  const off = toastCardItems({ id: "gh", label: "x", order: 0, active: true, kind: "toast", live: { sources: ["s_000000000001"], display: "cards", showPrices: false } }, feed);
+  assert.equal(off[0].price, undefined);
 });
 test("single sections, in the order picked", () => {
   const t = composeBarTab({ sources: ["s_000000000002", "s_000000000001"] }, feed);

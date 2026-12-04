@@ -5,10 +5,14 @@ import { sanitizeChapters, type BibleChapter, type BibleTestament, sanitizeTesta
 
 const TIMEOUT_MS = 6_000;
 
-/** The Bible's guest-safe bar menus feed (Toast, every night): GET /api/public/website-menu. */
+/**
+ * The Toast menus (every night) with the Bible's printed-menu words on each cocktail: GET /api/website-public/menu
+ * (the website server's key). Groups and items hidden in Toast come marked hidden; only a section with a launch date
+ * (coming soon) ever shows them.
+ */
 export function getBarFeed(opts: { force?: boolean } = {}): Promise<BarFeed | null> {
   return cached("toast-feed", async () => {
-    const res = await fetch(`${bibleUrl()}/api/public/website-menu`, { headers: { Accept: "application/json" }, cache: "no-store", signal: AbortSignal.timeout(TIMEOUT_MS) });
+    const res = await keyed("/menu");
     if (!res.ok) throw new Error(`Bible answered ${res.status}`);
     return res.json();
   }, sanitizeFeed, opts);

@@ -1,6 +1,6 @@
 import "server-only";
 import type { MenuItem, MenuTab } from "@/types";
-import { composeBarTab, photoLookup, scheduleTabs } from "./compose";
+import { composeBarTab, photoLookup, scheduleTabs, toastCardItems } from "./compose";
 import { bibleItems } from "./bible";
 import { getBarFeed, getChapters } from "./feed";
 
@@ -23,7 +23,8 @@ export async function buildMenuPage(allTabs: MenuTab[], allItems: MenuItem[], no
 
   const shownTabs: MenuTab[] = tabs.map((t) => {
     const out: MenuTab = { ...t };
-    if (t.kind === "toast") out.bar = composeBarTab(t.live, feed, byName);
+    // A section with a launch date shows its Toast groups even while they're still hidden (staged) in Toast.
+    if (t.kind === "toast" && t.live?.display !== "cards") out.bar = composeBarTab(t.live, feed, byName, { staged: !!t.launchAt });
     delete out.live;
     return out;
   });
@@ -31,6 +32,7 @@ export async function buildMenuPage(allTabs: MenuTab[], allItems: MenuItem[], no
   const items: MenuItem[] = [];
   for (const t of tabs) {
     const list = t.kind === "bible" ? bibleItems(t, chapters, (n) => byName(n))
+      : t.kind === "toast" && t.live?.display === "cards" ? toastCardItems(t, feed, byName, { staged: !!t.launchAt })
       : t.kind === "cocktails" || !t.kind ? allItems.filter((i) => i.tabId === t.id && i.active) : [];
     for (const it of list) {
       const tab = tabById.get(t.id)!;

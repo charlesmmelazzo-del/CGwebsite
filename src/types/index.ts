@@ -195,11 +195,13 @@ export interface BarTabConfig {
   testamentId?: number;
   /** Bible chapter ids whose cocktails show here, in order (Refreshing + Milk Punches, say). */
   chapterIds?: number[];
-  /** Cocktail id → photo picked in the website admin (wins over the Bible's photo). */
+  /** Item id (Toast "i_…" or Bible cocktail id) → photo picked in the website admin (wins over the Bible's photo). */
   photos?: Record<string, string>;
   /** Bible cocktail ids left off this chapter. */
   hiddenCocktails?: number[];
-  // ── "toast" chapters ──
+  // ── "toast" sections ──
+  /** "cards": photo cards (seasonal cocktails, words from the Bible); "list": a text menu (default). */
+  display?: "cards" | "list";
   /** Toast menu ids ("m_…": every section of that menu, new ones too) and section ids ("s_…"), in the order shown. */
   sources?: string[];
   /** Show prices (never possible for spirits: the Bible never sends spirit prices). Default true. */
