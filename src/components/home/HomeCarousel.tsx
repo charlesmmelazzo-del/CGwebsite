@@ -37,13 +37,24 @@ export default function HomeCarousel({ items, autoAdvance = true, autoAdvanceInt
 
   if (!items.length) return null;
 
+  const introduction = items.find((item): item is CarouselTextItem => item.type === "text");
+  const signupStyle = {
+    fontFamily: introduction?.fontFamily ?? "var(--font-body)",
+    color: introduction?.textColor ?? "#A8C4A0",
+    letterSpacing: introduction?.letterSpacing,
+  };
+
   return (
     <div className="relative w-full max-w-3xl mx-auto">
       {/* Carousel */}
       <div className="embla home-carousel-viewport" ref={emblaRef}>
         <div className="embla__container">
           {items.map((item) => (
-            <div key={item.id} className="embla__slide px-4">
+            <div
+              key={item.id}
+              className="embla__slide px-4"
+              style={item.type === "form" && item.purpose === "mailing-list" ? signupStyle : undefined}
+            >
               <SlideContent item={item} onExpand={setExpandedImage} />
             </div>
           ))}
@@ -189,18 +200,23 @@ function InstagramSlide({ item }: { item: CarouselInstagramItem }) {
   const caption = item.captionOverride || item.cachedCaption || "";
   const truncated = caption.length > 200 ? caption.slice(0, 197) + "…" : caption;
 
-  if (!item.cachedImageUrl) {
+  const imageUrl = item.cachedImageUrl?.replace(/&amp;/g, "&");
+  const [failedImage, setFailedImage] = useState("");
+
+  if (!imageUrl || imageUrl === failedImage) {
     return (
       <div className="flex flex-col items-center">
         <a
           href={item.instagramUrl || "#"}
           target="_blank"
           rel="noopener noreferrer"
-          className="block py-10 px-6 text-center opacity-50"
+          className="flex flex-col items-center gap-3 py-8 px-6 text-center"
+          style={{ color: item.textColor ?? "#A8C4A0" }}
           onClick={!item.instagramUrl ? (e) => e.preventDefault() : undefined}
         >
           <InstagramIcon size={32} />
-          <p className="text-xs mt-3 tracking-wider opacity-60">Instagram post loading…</p>
+          {truncated && <p className="text-sm">{truncated}</p>}
+          {item.instagramUrl && <span className="text-xs underline">View the post on Instagram</span>}
         </a>
         <SlideLink label={item.linkLabel ?? ""} url={item.linkUrl ?? ""} newTab={item.linkNewTab} />
       </div>
@@ -218,31 +234,23 @@ function InstagramSlide({ item }: { item: CarouselInstagramItem }) {
       >
         <div className="relative flex justify-center py-2">
           <Image
-            src={item.cachedImageUrl}
+            src={imageUrl}
+            onError={() => setFailedImage(imageUrl)}
             alt="Instagram post"
             width={480}
             height={480}
             unoptimized
-            className="object-cover max-h-80 w-auto rounded-sm"
+            className="object-contain max-h-80 w-auto rounded-sm"
           />
-          {truncated && (
-            <div
-              className="absolute inset-x-0 bottom-0 h-24 rounded-b-sm"
-              style={{ background: "linear-gradient(to top, rgba(0,0,0,0.65) 0%, transparent 100%)" }}
-            />
-          )}
           <div className="absolute top-4 right-4 text-white/80 group-hover:text-white transition-colors">
             <InstagramIcon size={18} />
           </div>
-          {truncated && (
-            <p
-              className="absolute bottom-4 inset-x-4 text-xs leading-relaxed line-clamp-3"
-              style={{ color: item.textColor ?? "white" }}
-            >
-              {truncated}
-            </p>
-          )}
         </div>
+        {truncated && (
+          <p className="mx-auto max-w-md px-4 text-center text-sm leading-relaxed" style={{ color: item.textColor ?? "#A8C4A0" }}>
+            {truncated}
+          </p>
+        )}
       </a>
       <SlideLink label={item.linkLabel ?? ""} url={item.linkUrl ?? ""} newTab={item.linkNewTab} />
     </div>
@@ -284,7 +292,7 @@ function CarouselForm({ item }: { item: CarouselFormItem }) {
     return (
       <div className="py-10 text-center">
         <p className="text-lg tracking-wider">Thank you!</p>
-        <p className="text-sm mt-2 opacity-60">
+        <p className={mailingList ? "text-sm mt-2" : "text-sm mt-2 opacity-60"}>
           {mailingList ? "You’re on the Common Good mailing list." : "We received your submission."}
         </p>
       </div>
@@ -309,7 +317,7 @@ function CarouselForm({ item }: { item: CarouselFormItem }) {
             <h3
               className="mb-2 leading-tight"
               style={{
-                fontFamily:  item.titleFontFamily ?? "var(--font-display)",
+                fontFamily:  item.titleFontFamily ?? (mailingList ? "inherit" : "var(--font-display)"),
                 fontSize:    item.titleFontSize ? `${item.titleFontSize}px` : "1.25rem",
                 color:       item.titleColor ?? undefined,
                 textAlign:   item.titleAlignment ?? "center",
@@ -320,7 +328,7 @@ function CarouselForm({ item }: { item: CarouselFormItem }) {
           )}
           {item.description && (
             <p
-              className="mb-4 leading-relaxed opacity-70"
+              className={mailingList ? "mb-4 leading-relaxed" : "mb-4 leading-relaxed opacity-70"}
               style={{
                 fontSize:  item.descriptionFontSize ? `${item.descriptionFontSize}px` : "0.875rem",
                 color:     item.descriptionColor ?? undefined,
@@ -337,7 +345,7 @@ function CarouselForm({ item }: { item: CarouselFormItem }) {
         {mailingList && <input type="text" name="website" hidden tabIndex={-1} autoComplete="off" />}
         {item.fields.map((field) => (
           <div key={field.id}>
-            <label htmlFor={`${formInstance}-${field.id}`} className="block text-xs tracking-wider mb-1 opacity-70 uppercase">
+            <label htmlFor={`${formInstance}-${field.id}`} className={`block text-xs mb-1 uppercase ${mailingList ? "" : "tracking-wider opacity-70"}`}>
               {field.label}{field.required && " *"}
             </label>
             {field.type === "textarea" ? (
@@ -370,7 +378,9 @@ function CarouselForm({ item }: { item: CarouselFormItem }) {
         <button
           type="submit"
           disabled={loading}
-          className="mt-4 w-full py-2.5 bg-[#C97D5A] text-white text-sm tracking-widest uppercase hover:bg-[#b86d4a] transition-colors disabled:opacity-50"
+          className={`mt-4 w-full py-2.5 text-sm uppercase transition-colors disabled:opacity-50 ${mailingList
+            ? "border border-current bg-transparent text-inherit hover:bg-white/10"
+            : "bg-[#C97D5A] text-white tracking-widest hover:bg-[#b86d4a]"}`}
         >
           {loading ? "Sending..." : item.submitLabel || "Submit"}
         </button>
