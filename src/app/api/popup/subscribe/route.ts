@@ -34,7 +34,11 @@ export async function POST(req: NextRequest) {
   }
 
   const menu = body.menuId ? await getMenuById(String(body.menuId)) : null;
-  const source = menu ? `Pop-up: ${menu.title}` : (body.source === "homepage" ? "Homepage" : "Pop Up Zone");
+  const source = menu
+    ? `Pop-up: ${menu.title}`
+    : body.source === "homepage" ? "Homepage"
+    : body.source === "notify" ? "Notifications prompt"
+    : "Pop Up Zone";
 
   if (!(await addSubscriber(email, source))) {
     return NextResponse.json({ error: "Something went wrong. Please try again." }, { status: 500 });

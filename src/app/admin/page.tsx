@@ -1,6 +1,6 @@
 import Link from "next/link";
 import { cookies } from "next/headers";
-import { PAGE_PANELS, GENERAL_PANEL, visibleTabs, type AdminPanel } from "@/lib/adminNav";
+import { PAGE_PANELS, GENERAL_PANEL, NOTIFICATIONS_PANEL, visibleTabs, type AdminPanel } from "@/lib/adminNav";
 import { SESSION_COOKIE, getSession } from "@/lib/session";
 
 function PanelCard({ panel, isOwner }: { panel: AdminPanel; isOwner: boolean }) {
@@ -51,6 +51,7 @@ export default async function AdminDashboard() {
         <div>
           <p className="text-xs tracking-widest uppercase text-gray-400 mb-3 border-b border-gray-200 pb-2">Site-wide</p>
           <div className="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-3 gap-4">
+            <PanelCard panel={NOTIFICATIONS_PANEL} isOwner={isOwner} />
             <PanelCard panel={GENERAL_PANEL} isOwner={isOwner} />
           </div>
         </div>

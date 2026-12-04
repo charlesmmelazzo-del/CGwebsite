@@ -1,5 +1,8 @@
 /** @type {import('next').NextConfig} */
 const nextConfig = {
+  // src/instrumentation.ts: the minute timer that sends scheduled notifications.
+  experimental: { instrumentationHook: true, serverComponentsExternalPackages: ["web-push"] },
+
   images: {
     remotePatterns: [
       // Supabase Storage (all projects use *.supabase.co)
@@ -31,6 +34,11 @@ const nextConfig = {
           { key: "Service-Worker-Allowed", value: "/passport" },
           { key: "Cache-Control", value: "no-cache" },
         ],
+      },
+      {
+        // The website's notification helper (public/sw.js): always checked for a newer copy.
+        source: "/sw.js",
+        headers: [{ key: "Cache-Control", value: "no-cache" }],
       },
       {
         // Apply security headers to every route

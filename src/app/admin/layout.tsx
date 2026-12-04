@@ -5,9 +5,9 @@ import Link from "next/link";
 import { usePathname } from "next/navigation";
 import clsx from "clsx";
 import {
-  LayoutDashboard, ChevronLeft, ChevronRight, LogOut, Menu, ExternalLink, Globe,
+  LayoutDashboard, ChevronLeft, ChevronRight, LogOut, Menu, ExternalLink, Globe, Bell,
 } from "lucide-react";
-import { PAGE_PANELS, GENERAL_PANEL, findPanel, visibleTabs, type AdminPanel } from "@/lib/adminNav";
+import { PAGE_PANELS, GENERAL_PANEL, NOTIFICATIONS_PANEL, findPanel, visibleTabs, type AdminPanel } from "@/lib/adminNav";
 
 type Me = { role: "owner" | "user"; username: string; name: string };
 
@@ -97,6 +97,7 @@ export default function AdminLayout({ children }: { children: React.ReactNode })
         {PAGE_PANELS.map((p) => navLink(p.tabs[0].href, p.label, p.icon, current?.panel.key === p.key))}
 
         {groupLabel("Site-wide")}
+        {navLink(NOTIFICATIONS_PANEL.tabs[0].href, NOTIFICATIONS_PANEL.label, NOTIFICATIONS_PANEL.icon, current?.panel.key === "notifications")}
         {navLink(GENERAL_PANEL.tabs[0].href, GENERAL_PANEL.label, GENERAL_PANEL.icon, current?.panel.key === "general")}
       </nav>
 
@@ -161,13 +162,22 @@ export default function AdminLayout({ children }: { children: React.ReactNode })
                 </h1>
               </div>
               {current.panel.publicHref && (
-                <Link
-                  href={current.panel.publicHref}
-                  target="_blank"
-                  className="flex items-center gap-1.5 text-[11px] tracking-widest uppercase text-gray-400 hover:text-[#C97D5A] transition-colors shrink-0"
-                >
-                  View page <ExternalLink size={12} />
-                </Link>
+                <div className="flex items-center gap-5 shrink-0">
+                  {/* Write a notification that opens this page (src/app/admin/notifications). */}
+                  <Link
+                    href={`/admin/notifications?link=${encodeURIComponent(current.panel.publicHref)}`}
+                    className="flex items-center gap-1.5 text-[11px] tracking-widest uppercase text-gray-400 hover:text-[#C97D5A] transition-colors"
+                  >
+                    <Bell size={12} /> <span className="hidden sm:inline">Send notification</span>
+                  </Link>
+                  <Link
+                    href={current.panel.publicHref}
+                    target="_blank"
+                    className="flex items-center gap-1.5 text-[11px] tracking-widest uppercase text-gray-400 hover:text-[#C97D5A] transition-colors"
+                  >
+                    View page <ExternalLink size={12} />
+                  </Link>
+                </div>
               )}
             </div>
             <div className="flex gap-1 mt-3 -mb-px overflow-x-auto" role="tablist" aria-label={`${current.panel.label} sections`}>
