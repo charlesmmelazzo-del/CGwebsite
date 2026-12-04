@@ -25,40 +25,92 @@ export const scriptFont = localFont({
 });
 
 /** One gust, start to finish. Quick, so nobody waits on it. */
-export const GUST_MS = 850;
-// The gust is 70% of the screen wide and travels from just off the left edge
-// to just off the right, at a steady speed. Its middle reaches the left edge
-// at 20.6% of the way through and the right edge at 79.4%: the wipe runs
-// between those two moments, so its edge stays hidden inside the snow.
-const WIPE_DELAY = GUST_MS * 0.206;
-const WIPE_MS = GUST_MS * 0.588;
+export const GUST_MS = 900;
+// The flurry is 80% of the screen wide and blows from just off the left edge
+// to just off the right at a steady speed. Its middle (the thickest snow)
+// reaches the left edge at 22.2% of the way through and the right edge at
+// 77.8%: the wipe runs between those moments, so its edge is always buried
+// in snow.
+const WIPE_DELAY = GUST_MS * 0.222;
+const WIPE_MS = GUST_MS * 0.556;
 
 /** Long enough to read the panel, at an easy pace. */
 const holdFor = (text: string) => Math.max(3500, text.length * 52);
 
-/** Wind-blown flakes for the gust: stable, so it looks the same every time. */
-function useFlakes(n: number) {
+type Flake = { x: number; y: number; size: number; crystal: boolean; o: number; dur: number; delay: number; spin: number; blur: number };
+
+/**
+ * A flurry: hundreds of flakes, thickest through the middle of the gust so
+ * they hide the text where it changes, thinning out toward the edges. Stable,
+ * so it looks the same every time.
+ */
+function useFlurry(n: number): Flake[] {
   return useMemo(() => {
-    let seed = 7;
-    const rnd = () => ((seed = (seed * 16807) % 2147483647) / 2147483647);
+    let seed = 11;
+    const rnd = () => (seed = (seed * 16807) % 2147483647) / 2147483647;
     return Array.from({ length: n }, () => {
-      const len = 4 + rnd() * 16;
-      return { left: rnd() * 100, top: rnd() * 100, w: len, h: 2 + rnd() * 3.5, o: 0.55 + rnd() * 0.45, blur: rnd() < 0.3 ? 1.5 : 0 };
+      // Four randoms averaged: most flakes near the middle, a scatter at the edges.
+      const x = ((rnd() + rnd() + rnd() + rnd()) / 4) * 100;
+      const crystal = rnd() < 0.3;
+      return {
+        x,
+        y: rnd() * 100,
+        size: crystal ? 12 + rnd() * 20 : 5 + rnd() * 16,
+        crystal,
+        o: 0.7 + rnd() * 0.3,
+        dur: 350 + rnd() * 500,
+        delay: -rnd() * 800,
+        spin: (rnd() < 0.5 ? -1 : 1) * (90 + rnd() * 270),
+        blur: rnd() < 0.18 ? 1.2 : 0,
+      };
     });
   }, [n]);
 }
 
+/** A six-armed snow crystal. */
+function Crystal({ size }: { size: number }) {
+  return (
+    <svg viewBox="-10 -10 20 20" width={size} height={size} aria-hidden="true">
+      <g stroke="#fff" strokeWidth={1.6} strokeLinecap="round">
+        {[0, 60, 120].map((a) => (
+          <g key={a} transform={`rotate(${a})`}>
+            <line x1={0} y1={-9} x2={0} y2={9} />
+            <line x1={0} y1={-5.5} x2={-2.6} y2={-8} />
+            <line x1={0} y1={-5.5} x2={2.6} y2={-8} />
+            <line x1={0} y1={5.5} x2={-2.6} y2={8} />
+            <line x1={0} y1={5.5} x2={2.6} y2={8} />
+          </g>
+        ))}
+      </g>
+    </svg>
+  );
+}
+
 function Gust({ run }: { run: number }) {
-  const flakes = useFlakes(170);
+  const flakes = useFlurry(650);
   return (
     <div key={run} className="gt-gust" aria-hidden="true" style={{ animationDuration: `${GUST_MS}ms` }}>
       <div className="gt-gust-haze" />
       {flakes.map((f, i) => (
         <span
           key={i}
-          className="gt-flake"
-          style={{ left: `${f.left}%`, top: `${f.top}%`, width: f.w, height: f.h, opacity: f.o, filter: f.blur ? `blur(${f.blur}px)` : undefined }}
-        />
+          className={f.crystal ? "gt-flake gt-flake-crystal" : "gt-flake"}
+          style={
+            {
+              left: `${f.x}%`,
+              top: `${f.y}%`,
+              width: f.size,
+              height: f.size,
+              opacity: f.o,
+              filter: f.blur ? `blur(${f.blur}px)` : undefined,
+              animationDuration: `${f.dur}ms`,
+              animationDelay: `${f.delay}ms`,
+              "--spin": `${f.spin}deg`,
+            } as React.CSSProperties
+          }
+        >
+          {f.crystal && <Crystal size={f.size} />}
+        </span>
       ))}
     </div>
   );
