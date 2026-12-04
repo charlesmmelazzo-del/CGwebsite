@@ -201,15 +201,25 @@ const CSS = `
 /* A gust of blowing snow: a bright haze and wind-streaked flakes, crossing
    the screen in well under a second. */
 .gt-gust {
-  position: absolute; top: -10%; bottom: -10%; left: 0; width: 70%; pointer-events: none; z-index: 5;
+  position: absolute; top: -12%; bottom: -12%; left: 0; width: 80%; pointer-events: none; z-index: 5;
   animation-name: gt-gust; animation-timing-function: linear; animation-fill-mode: both;
 }
-@keyframes gt-gust { from { transform: translateX(-100%); } to { transform: translateX(143%); } }
+@keyframes gt-gust { from { transform: translateX(-100%); } to { transform: translateX(125%); } }
+/* A soft whiteout in the thick of it, so no letter shows between flakes. */
 .gt-gust-haze {
   position: absolute; inset: 0;
-  background: linear-gradient(90deg, rgba(255,255,255,0) 0%, rgba(255,255,255,0.75) 32%, rgba(255,255,255,0.97) 50%, rgba(255,255,255,0.75) 68%, rgba(255,255,255,0) 100%);
+  background: linear-gradient(90deg, rgba(255,255,255,0) 18%, rgba(255,255,255,0.55) 36%, rgba(255,255,255,0.92) 46%, rgba(255,255,255,0.92) 54%, rgba(255,255,255,0.55) 64%, rgba(255,255,255,0) 82%);
 }
-.gt-flake { position: absolute; border-radius: 999px; background: #fff; box-shadow: 0 0 3px rgba(150,130,110,0.35); transform: rotate(-8deg); }
+/* Flakes tumble up and down and spin as the wind carries them across. */
+.gt-flake {
+  position: absolute; border-radius: 50%; background: #fff; box-shadow: 0 0 4px rgba(140, 120, 100, 0.35);
+  animation-name: gt-tumble; animation-timing-function: ease-in-out; animation-iteration-count: infinite; animation-direction: alternate;
+}
+.gt-flake-crystal { background: none; box-shadow: none; filter: drop-shadow(0 0 2px rgba(140, 120, 100, 0.45)); border-radius: 0; }
+@keyframes gt-tumble {
+  from { transform: translate(-6px, -10px) rotate(0deg); }
+  to { transform: translate(10px, 12px) rotate(var(--spin, 180deg)); }
+}
 .gt-intro-skip { font-family: var(--gt-font); color: var(--gt-intro-ink); border-color: var(--gt-line); }
 .gt-intro-dot { width: 7px; height: 7px; border-radius: 50%; background: var(--gt-intro-ink); opacity: 0.3; transition: opacity 0.4s; }
 .gt-intro-dot[data-on="true"] { opacity: 0.9; }
