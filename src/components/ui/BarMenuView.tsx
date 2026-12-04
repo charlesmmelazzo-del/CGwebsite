@@ -106,7 +106,14 @@ export default function BarMenuView({ tab, textColor, mutedColor }: Props) {
         )}
       </div>
 
-      {sections.map((s) => {
+      {/* One group only (Greatest Hits, say): just its items, no heading to tap. */}
+      {bar.sections.length === 1 && sections.length === 1 && (
+        <div>
+          {sections[0].note && <p className="text-xs italic pt-1" style={{ color: mutedColor }}>{sections[0].note}</p>}
+          <ul>{sections[0].items.map((it) => <Row key={it.id} item={it} textColor={textColor} mutedColor={mutedColor} />)}</ul>
+        </div>
+      )}
+      {bar.sections.length > 1 && sections.map((s) => {
         const open = searching || openIds.has(s.id);
         return (
           <section key={s.id} className={s.sub ? "ml-3" : ""}>
