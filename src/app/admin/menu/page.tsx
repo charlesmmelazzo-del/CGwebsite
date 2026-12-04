@@ -1,7 +1,7 @@
 "use client";
 
 import { useState, useEffect } from "react";
-import { Plus, Trash2, Save, GripVertical, Loader2, FileText, Martini } from "lucide-react";
+import { Plus, Trash2, Save, GripVertical, Loader2, FileText, Martini, BookOpen, Radio } from "lucide-react";
 import { DndContext, closestCenter, PointerSensor, useSensor, useSensors, DragEndEvent } from "@dnd-kit/core";
 import { SortableContext, useSortable, verticalListSortingStrategy, arrayMove } from "@dnd-kit/sortable";
 import { CSS } from "@dnd-kit/utilities";
@@ -9,6 +9,7 @@ import type { MenuTab, MenuItem } from "@/types";
 import ColorPicker from "@/components/ui/ColorPicker";
 import ImagePicker from "@/components/ui/ImagePicker";
 import PdfTabPanel from "@/components/admin/PdfTabPanel";
+import { BibleChapterPanel, ToastChapterPanel, ComingSoonPanel, AddFromToast } from "@/components/admin/LiveMenuPanels";
 import clsx from "clsx";
 
 function newId() { return `m-${Date.now()}-${Math.random().toString(36).slice(2)}`; }
@@ -29,6 +30,7 @@ function MenuAdminPanel({
   const [saved, setSaved] = useState(false);
   const [saveError, setSaveError] = useState("");
   const [editingItem, setEditingItem] = useState<Partial<MenuItem> | null>(null);
+  const [addingFromToast, setAddingFromToast] = useState(false);
 
   const sensors = useSensors(useSensor(PointerSensor));
 
@@ -69,16 +71,39 @@ function MenuAdminPanel({
     });
   }
 
-  function addTab(kind: "cocktails" | "pdf") {
+  function addTab(kind: NonNullable<MenuTab["kind"]>) {
+    const names: Record<string, string> = { pdf: "New PDF Section", bible: "New Section", toast: "New Toast Section", cocktails: "New Section" };
     const newTab: MenuTab = {
       id: newId(),
-      label: kind === "pdf" ? "New PDF Section" : "New Tab",
+      label: names[kind] ?? "New Section",
       order: tabs.length,
-      active: true,
+      active: kind === "cocktails" || kind === "pdf",
       kind,
+      ...(kind === "bible" || kind === "toast" ? { live: {} } : {}),
     };
     setTabs((prev) => [...prev, newTab]);
     setActiveTabId(newTab.id);
+  }
+
+  function addTabs(made: Partial<MenuTab>[]) {
+    if (!made.length) return;
+    const fresh = made.map((m) => ({ id: newId(), label: "New Section", order: 0, active: false, ...m }) as MenuTab);
+    setTabs((prev) => [...prev, ...fresh].map((t, i) => ({ ...t, order: i })));
+    setActiveTabId(fresh[0].id);
+  }
+
+  /** One website chapter for each Bible chapter, right after `after`, sharing its testament and launch day. */
+  function addBibleChapters(after: MenuTab, chapters: { id: number; name: string }[], testamentId: number) {
+    if (!chapters.length) return;
+    setTabs((prev) => {
+      const i = prev.findIndex((t) => t.id === after.id);
+      const made: MenuTab[] = chapters.map((c) => ({
+        id: newId(), label: c.name.toUpperCase(), order: 0, active: after.active, kind: "bible",
+        launchAt: after.launchAt, live: { testamentId, chapterIds: [c.id] },
+      }));
+      const next = [...prev.slice(0, i + 1), ...made, ...prev.slice(i + 1)];
+      return next.map((t, k) => ({ ...t, order: k }));
+    });
   }
 
   function updateTabLabel(id: string, label: string) {
@@ -91,8 +116,7 @@ function MenuAdminPanel({
 
   function removeTab(id: string) {
     const tab = tabs.find((t) => t.id === id);
-    if (tab?.kind === "pdf" && tab.pdfPages?.length &&
-        !confirm(`Remove the "${tab.label}" section and its PDF?`)) return;
+    if (tab && !confirm(`Remove the "${tab.label}" section from the website?${tab.kind === "pdf" && tab.pdfPages?.length ? " Its PDF goes too." : ""} (Nothing changes in the Bible or Toast.)`)) return;
     setTabs((prev) => prev.filter((t) => t.id !== id));
     setItems((prev) => prev.filter((i) => i.tabId !== id));
     if (activeTabId === id) setActiveTabId(tabs.find((t) => t.id !== id)?.id ?? "");
@@ -225,24 +249,63 @@ function MenuAdminPanel({
           </DndContext>
           <div className="flex items-center gap-1 ml-1">
             <button
-              onClick={() => addTab("cocktails")}
-              title="Add a section of individual cocktails with photos"
-              className="flex items-center gap-1 px-2 py-1.5 text-[10px] tracking-widest uppercase text-gray-400 hover:text-[#C97D5A] transition-colors"
+              onClick={() => setAddingFromToast(true)}
+              title="Sections laid out the way Toast is: one per Toast group, or a whole Toast menu"
+              className="flex items-center gap-1 px-2 py-1.5 text-[10px] tracking-widest uppercase text-[#C97D5A] hover:underline"
             >
-              <Plus size={12} /> Cocktails
+              <Plus size={12} /> From Toast
             </button>
-            <button
-              onClick={() => addTab("pdf")}
-              title="Add a section that shows an uploaded PDF menu"
-              className="flex items-center gap-1 px-2 py-1.5 text-[10px] tracking-widest uppercase text-gray-400 hover:text-[#C97D5A] transition-colors"
-            >
-              <Plus size={12} /> PDF
-            </button>
+            {([
+              ["bible", "Bible testament", "Cocktail cards from a testament's chapters, for a menu that isn't on Toast yet"],
+              ["cocktails", "By hand", "Cocktail cards you type in yourself"],
+              ["pdf", "PDF", "An uploaded PDF menu"],
+            ] as const).map(([kind, text, title]) => (
+              <button
+                key={kind}
+                onClick={() => addTab(kind)}
+                title={title}
+                className="flex items-center gap-1 px-2 py-1.5 text-[10px] tracking-widest uppercase text-gray-400 hover:text-[#C97D5A] transition-colors"
+              >
+                <Plus size={12} /> {text}
+              </button>
+            ))}
           </div>
         </div>
       </div>
 
-      {activeTab?.kind === "pdf" ? (
+      {activeTab && (
+        <p className="text-[11px] text-gray-400 mb-3">
+          Double-click a section&apos;s name to rename it (the website only — Toast is never changed); drag to reorder. Guests see sections in this order.
+        </p>
+      )}
+
+      {activeTab && (
+        <div className="mb-4 flex items-center justify-between gap-3 flex-wrap bg-white border border-gray-200 rounded-sm px-4 py-3">
+          <label className="flex items-center gap-2 text-sm text-gray-700">
+            <input type="checkbox" className="accent-[#C97D5A]" checked={activeTab.active} onChange={(e) => updateTab(activeTab.id, { active: e.target.checked })} />
+            Show this section to guests
+          </label>
+          <a href="/menu?preview=1" target="_blank" rel="noreferrer" className="text-[10px] tracking-widest uppercase text-[#C97D5A] hover:underline">
+            Preview the menu (after saving) ↗
+          </a>
+        </div>
+      )}
+
+      {activeTab && (
+        <div className="mb-4">
+          <ComingSoonPanel tab={activeTab} tabs={tabs} onChange={(patch) => updateTab(activeTab.id, patch)} />
+        </div>
+      )}
+
+      {activeTab?.kind === "bible" ? (
+        <BibleChapterPanel
+          tab={activeTab}
+          onChange={(patch) => updateTab(activeTab.id, patch)}
+          onAddChapters={(chs, testamentId) => addBibleChapters(activeTab, chs, testamentId)}
+        />
+      ) : activeTab?.kind === "toast" ? (
+        <ToastChapterPanel tab={activeTab} onChange={(patch) => updateTab(activeTab.id, patch)} />
+      ) : activeTab?.kind === "pdf" ? (
         <PdfTabPanel tab={activeTab} onChange={(patch) => updateTab(activeTab.id, patch)} />
       ) : (
         <>
@@ -266,17 +329,19 @@ function MenuAdminPanel({
             onClick={openNewItem}
             className="w-full flex items-center justify-center gap-2 py-3 border border-dashed border-gray-200 text-gray-400 hover:text-[#C97D5A] hover:border-[#C97D5A]/30 transition-colors text-xs tracking-widest uppercase rounded-sm"
           >
-            <Plus size={14} /> Add Item
+            <Plus size={14} /> Add Cocktail
           </button>
         </>
       )}
+
+      {addingFromToast && <AddFromToast onAdd={addTabs} onClose={() => setAddingFromToast(false)} />}
 
       {/* Edit modal */}
       {editingItem && (
         <div className="fixed inset-0 z-50 bg-black/50 flex items-start justify-center p-4 overflow-y-auto">
           <div className="bg-white border border-gray-200 shadow-xl w-full max-w-lg p-6 rounded-sm my-8">
             <h2 className="text-lg text-gray-800 mb-4" style={{ fontFamily: "var(--font-display)" }}>
-              {editingItem.id ? "Edit Item" : "New Item"}
+              {editingItem.id ? "Edit Cocktail" : "New Cocktail"}
             </h2>
             <div className="space-y-4">
 
@@ -319,7 +384,7 @@ function MenuAdminPanel({
               {/* Description */}
               <div>
                 <div className="flex items-end justify-between mb-1">
-                  <label className="block text-[10px] tracking-widest uppercase text-gray-400">Description</label>
+                  <label className="block text-[10px] tracking-widest uppercase text-gray-400">Extra Description (optional)</label>
                   <ColorPicker
                     label="Desc color"
                     value={editingItem.descriptionColor}
@@ -336,7 +401,7 @@ function MenuAdminPanel({
 
               {/* Cocktail photo */}
               <ImagePicker
-                label="Cocktail Photo (shown on card front)"
+                label="Photo"
                 value={editingItem.carouselImageUrl}
                 onChange={(url) => setEditingItem((v) => ({ ...v, carouselImageUrl: url }))}
               />
@@ -356,7 +421,7 @@ function MenuAdminPanel({
               {/* Back-of-card fields */}
               <div className="border-t border-gray-100 pt-3">
                 <p className="text-[10px] tracking-widest uppercase text-gray-400 mb-3">
-                  Card Back — tap to reveal (no labels shown to customers)
+                  The card shows name, photo and tag line; tapping it opens the details laid out like the printed menu. (Sections from Toast fill these in from the Bible automatically.)
                 </p>
                 <div className="space-y-3">
                   <div>
@@ -365,7 +430,7 @@ function MenuAdminPanel({
                       type="text"
                       value={editingItem.tagLine ?? ""}
                       onChange={(e) => setEditingItem((v) => ({ ...v, tagLine: e.target.value }))}
-                      placeholder="e.g. Floral, Peaks of Flavor, Yellow"
+                      placeholder="e.g. The beach was everything he dreamed of. The sun was not."
                       className="w-full bg-gray-50 border border-gray-200 text-gray-700 text-sm px-3 py-2 outline-none focus:border-[#C97D5A]/50 rounded-sm"
                     />
                   </div>
@@ -380,12 +445,12 @@ function MenuAdminPanel({
                     />
                   </div>
                   <div>
-                    <label className="block text-[10px] tracking-widest uppercase text-gray-400 mb-1">Tasting Notes</label>
+                    <label className="block text-[10px] tracking-widest uppercase text-gray-400 mb-1">Flavor Description</label>
                     <textarea
                       rows={2}
                       value={editingItem.tastingNotes ?? ""}
                       onChange={(e) => setEditingItem((v) => ({ ...v, tastingNotes: e.target.value }))}
-                      placeholder="What does it taste like?"
+                      placeholder="e.g. [Winter Tiki, Hazelnut-Rich, Silky]"
                       className="w-full bg-gray-50 border border-gray-200 text-gray-700 text-sm px-3 py-2 outline-none resize-none focus:border-[#C97D5A]/50 rounded-sm"
                     />
                   </div>
@@ -395,7 +460,7 @@ function MenuAdminPanel({
                       rows={2}
                       value={editingItem.notableNotes ?? ""}
                       onChange={(e) => setEditingItem((v) => ({ ...v, notableNotes: e.target.value }))}
-                      placeholder="Any extra detail worth calling out"
+                      placeholder="The story paragraph from the printed menu"
                       className="w-full bg-gray-50 border border-gray-200 text-gray-700 text-sm px-3 py-2 outline-none resize-none focus:border-[#C97D5A]/50 rounded-sm"
                     />
                   </div>
@@ -414,7 +479,7 @@ function MenuAdminPanel({
             </div>
             <div className="flex gap-2 mt-5">
               <button onClick={saveItem} className="flex-1 py-2.5 bg-[#C97D5A] text-white text-xs tracking-widest uppercase hover:bg-[#b86d4a] transition-colors">
-                {editingItem.id ? "Update" : "Add"} Item
+                {editingItem.id ? "Update" : "Add"} Cocktail
               </button>
               <button onClick={() => setEditingItem(null)} className="px-5 py-2.5 border border-gray-200 text-gray-500 text-xs tracking-widest uppercase hover:border-gray-400 transition-colors">
                 Cancel
@@ -438,13 +503,15 @@ function SortableTab({ tab, active, onClick, onLabelChange, onRemove }: {
   const [editing, setEditing] = useState(false);
 
   return (
-    <div ref={setNodeRef} style={style} className={clsx("flex items-center border-b-2 -mb-px", active ? "border-[#C97D5A]" : "border-transparent")}>
+    <div ref={setNodeRef} style={style} title={tab.active ? undefined : "Hidden from guests"} className={clsx("flex items-center border-b-2 -mb-px", active ? "border-[#C97D5A]" : "border-transparent", !tab.active && "opacity-50")}>
       <button {...attributes} {...listeners} className="text-gray-300 hover:text-gray-500 px-1 cursor-grab active:cursor-grabbing touch-none">
         <GripVertical size={12} />
       </button>
-      {tab.kind === "pdf"
-        ? <FileText size={11} className="text-gray-400" aria-label="PDF section" />
-        : <Martini size={11} className="text-gray-300" aria-label="Cocktail section" />}
+      {tab.kind === "pdf" ? <FileText size={11} className="text-gray-400" aria-label="PDF section" />
+        : tab.kind === "bible" ? <BookOpen size={11} className="text-[#C97D5A]" aria-label="Bible testament" />
+        : tab.kind === "toast" ? <Radio size={11} className="text-[#C97D5A]" aria-label="Live from Toast" />
+        : <Martini size={11} className="text-gray-300" aria-label="Cocktails by hand" />}
+      {tab.launchAt && Date.parse(tab.launchAt) > Date.now() && <span className="text-[8px] tracking-widest bg-[#C97D5A] text-white px-1 rounded-sm ml-1">SOON</span>}
       {editing ? (
         <input
           type="text"
@@ -499,5 +566,5 @@ function SortableItem({ item, onEdit, onRemove }: { item: MenuItem; onEdit: (ite
 
 // Default export for /admin/menu
 export default function AdminMenuPage() {
-  return <MenuAdminPanel pageLabel="Menu Tabs & Items" apiPath="/api/admin/menu" />;
+  return <MenuAdminPanel pageLabel="Menu Sections (from Toast)" apiPath="/api/admin/menu" />;
 }

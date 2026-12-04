@@ -23,6 +23,9 @@ export async function getMenuData(): Promise<MenuData> {
       kind: r.kind ?? "cocktails",
       pdfUrl: r.pdf_url ?? undefined,
       pdfPages: r.pdf_pages ?? undefined,
+      launchAt: r.launch_at ?? undefined,
+      replacesTabId: r.replaces_tab_id ?? undefined,
+      live: r.live ?? undefined,
     }));
     const items: MenuItem[] = (itemsRes.data ?? []).map((r) => ({
       id: r.id,

@@ -6,7 +6,7 @@ import { Heart, Layers } from "lucide-react";
 import type { MenuItem, MenuTab } from "@/types";
 import clsx from "clsx";
 import EnlargedTileOverlay from "./EnlargedTileOverlay";
-import MenuPdfView from "./MenuPdfView";
+import MenuDocView, { isDocTab } from "./MenuDocView";
 
 interface Props {
   items: MenuItem[];
@@ -33,12 +33,13 @@ function TabBar({
 }) {
   return (
     <div
-      className="shrink-0 tab-bar-scroll flex justify-center gap-0 px-3 py-0.5"
+      className="shrink-0 tab-bar-scroll flex gap-0 px-3 py-0.5 [&>*:first-child]:ml-auto [&>*:last-child]:mr-auto"
       style={{ background: "rgba(0,0,0,0.3)", backdropFilter: "blur(12px)", WebkitBackdropFilter: "blur(12px)" }}
     >
       {tabs.map((tab) => (
         <button
           key={tab.id}
+          ref={(el) => { if (el && activeTabId === tab.id) el.scrollIntoView({ block: "nearest", inline: "center", behavior: "smooth" }); }}
           onClick={() => onTabClick(tab.id)}
           className={clsx(
             "px-3 py-2 text-xs tracking-widest uppercase whitespace-nowrap transition-all duration-200 border-b-2",
@@ -49,6 +50,9 @@ function TabBar({
           style={{ color: activeTabId === tab.id ? "#C97D5A" : textColor }}
         >
           {tab.label}
+          {tab.comingSoon && (
+            <span className="ml-1.5 align-top text-[8px] tracking-[0.15em] px-1 py-px rounded-sm" style={{ backgroundColor: "#C97D5A", color: "#fff" }}>SOON</span>
+          )}
         </button>
       ))}
     </div>
@@ -113,14 +117,9 @@ function ListItem({
         >
           {item.title}
         </h3>
-        {item.price && (
-          <p className="text-xs mt-0.5" style={{ color: item.priceColor ?? "#C97D5A" }}>
-            {item.price}
-          </p>
-        )}
-        {item.description && (
-          <p className="text-[11px] mt-0.5 line-clamp-2 leading-snug" style={{ color: mutedColor, opacity: 0.8 }}>
-            {item.description}
+        {(item.tagLine || item.description) && (
+          <p className="text-[11px] mt-0.5 line-clamp-2 leading-snug italic" style={{ color: mutedColor, opacity: 0.85 }}>
+            {item.tagLine || item.description}
           </p>
         )}
       </div>
@@ -168,7 +167,7 @@ export default function MenuListView({
 
   // Filter sections by active tab — if we want to show only the active tab
   const visibleSections = sections.filter((s) => s.tab.id === activeTabId);
-  const activePdfTab = tabs.find((t) => t.id === activeTabId && t.kind === "pdf");
+  const activePdfTab = tabs.find((t) => t.id === activeTabId && isDocTab(t));
 
   return (
     <div className="h-full flex flex-col">
@@ -185,6 +184,9 @@ export default function MenuListView({
         {visibleSections.map(({ tab, items: tabItems }) => (
           <div key={tab.id}>
             <SectionDivider label={tab.label} mutedColor={mutedColor} />
+            {tab.comingSoon && (
+              <p className="text-center pb-2 text-[10px] tracking-[0.25em] uppercase" style={{ color: "#C97D5A" }}>Coming Soon · {tab.comingSoon.long}</p>
+            )}
             {tabItems.map((item) => (
               <ListItem
                 key={item.id}
@@ -202,7 +204,7 @@ export default function MenuListView({
         {activePdfTab && (
           <div>
             <SectionDivider label={activePdfTab.label} mutedColor={mutedColor} />
-            <MenuPdfView tab={activePdfTab} textColor={textColor} mutedColor={mutedColor} layout="stack" />
+            <MenuDocView tab={activePdfTab} textColor={textColor} mutedColor={mutedColor} layout="stack" />
           </div>
         )}
         {visibleSections.length === 0 && !activePdfTab && (
