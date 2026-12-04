@@ -27,6 +27,56 @@ export const ZONES: { key: OppType; y0: number; y1: number }[] = [
   { key: "cash", y0: 122, y1: 160 },
 ];
 
+export type ZoneBand = { key: OppType; y0: number; y1: number };
+
+/**
+ * The bands the tree is split into for the zones that have ornaments. With all
+ * three in use each keeps its own tier. With fewer, the zones in use share the
+ * whole tree by area (in proportion to how many ornaments each has, never less
+ * than a fair slice), so a quiet season never leaves part of the tree bare.
+ */
+export function zoneBands(counts: Partial<Record<OppType, number>>): ZoneBand[] {
+  const active = ZONES.filter((z) => (counts[z.key] ?? 0) > 0);
+  if (active.length === 0 || active.length === ZONES.length) return ZONES.map((z) => ({ ...z }));
+  const top = ZONES[0].y0;
+  const bottom = ZONES[ZONES.length - 1].y1;
+  const total = active.reduce((n, z) => n + (counts[z.key] ?? 0), 0);
+  const weights = active.map((z) => Math.max(counts[z.key] ?? 0, total / (2 * active.length)));
+  const wSum = weights.reduce((a, b) => a + b, 0);
+  // Cumulative area of the tree from the top, in half-unit steps.
+  const step = 0.5;
+  const ys: number[] = [];
+  const area: number[] = [];
+  let acc = 0;
+  for (let y = top; y <= bottom; y += step) {
+    acc += 2 * halfWidthAt(y) * step;
+    ys.push(y);
+    area.push(acc);
+  }
+  const out: ZoneBand[] = [];
+  let y0 = top;
+  let wAcc = 0;
+  active.forEach((z, i) => {
+    wAcc += weights[i];
+    let y1 = bottom;
+    if (i < active.length - 1) {
+      const target = (wAcc / wSum) * acc;
+      const k = area.findIndex((a) => a >= target);
+      y1 = Math.round((k < 0 ? bottom : ys[k]) * 10) / 10;
+    }
+    out.push({ key: z.key, y0, y1 });
+    y0 = y1;
+  });
+  return out;
+}
+
+/** Count of items in each zone. */
+export function zoneCounts(items: { zone: OppType }[]): Partial<Record<OppType, number>> {
+  const c: Partial<Record<OppType, number>> = {};
+  for (const i of items) c[i.zone] = (c[i.zone] ?? 0) + 1;
+  return c;
+}
+
 /** Room left clear at the top of each zone for its label. */
 export const LABEL_ROOM = 5;
 
@@ -44,9 +94,9 @@ export function halfWidthAt(y: number): number {
   return hw;
 }
 
-/** The widest the tree gets anywhere in a zone (for fitting the view to it). */
-export function zoneHalfWidth(key: OppType): number {
-  const z = zoneOf(key);
+/** The widest the tree gets anywhere in a band (for fitting the view to it). */
+export function zoneHalfWidth(key: OppType | ZoneBand): number {
+  const z = typeof key === "string" ? zoneOf(key) : key;
   let hw = 0;
   for (let y = z.y0; y <= z.y1; y += 0.5) hw = Math.max(hw, halfWidthAt(y));
   return hw;
@@ -66,36 +116,73 @@ export function tierPaths(): string[] {
 export const toUnits = (xPct: number, yPct: number) => ({ x: xPct, y: (yPct * TREE.height) / 100 });
 export const toPercent = (x: number, y: number) => ({ x: Math.round(x * 10) / 10, y: Math.round(((y * 100) / TREE.height) * 10) / 10 });
 
-/** Grid points inside a zone band at a given spacing (offset rows, like a hex grid). */
-function pointsAt(zone: { y0: number; y1: number }, s: number): { x: number; y: number }[] {
+/**
+ * Grid points inside a zone band for ornaments `s` apart (offset rows, like a
+ * hex grid), kept `s`-sized clear of the edges. A smaller `step` gives a finer
+ * grid of candidate spots with the same margins.
+ */
+function pointsAt(zone: { y0: number; y1: number }, s: number, step = s): { x: number; y: number }[] {
   const out: { x: number; y: number }[] = [];
   let row = 0;
-  for (let y = zone.y0 + LABEL_ROOM + s * 0.6; y <= zone.y1 - s * 0.4; y += s * 0.87, row++) {
+  for (let y = zone.y0 + LABEL_ROOM + s * 0.6; y <= zone.y1 - s * 0.4; y += step * 0.87, row++) {
     // The narrower of this row's top and bottom edge, so ornaments stay inside a slanted side.
     const hw = Math.min(halfWidthAt(y - s * 0.4), halfWidthAt(y + s * 0.4) || halfWidthAt(y)) - s * 0.42;
     if (hw <= 0) continue;
-    const offset = row % 2 ? s / 2 : 0;
-    for (let x = TREE.centerX - hw + ((hw * 2) % s) / 2 + offset; x <= TREE.centerX + hw + 0.001; x += s) {
+    const offset = row % 2 ? step / 2 : 0;
+    for (let x = TREE.centerX - hw + ((hw * 2) % step) / 2 + offset; x <= TREE.centerX + hw + 0.001; x += step) {
       out.push({ x: Math.round(x * 10) / 10, y: Math.round(y * 10) / 10 });
     }
   }
   return out;
 }
 
-/** The biggest spacing that fits `count` ornaments into a zone, and their spots. */
-export function autoPlace(zoneKey: OppType, count: number): { spacing: number; points: { x: number; y: number }[] } {
-  const zone = zoneOf(zoneKey);
+/**
+ * Farthest-point picks: start near the top middle, then keep taking the spot
+ * farthest from every spot taken so far. Few ornaments end up spread over the
+ * whole band instead of bunched in one corner of it.
+ */
+function spread(cands: { x: number; y: number }[], count: number, topY: number): { x: number; y: number }[] {
+  const d2 = (a: { x: number; y: number }, b: { x: number; y: number }) => (a.x - b.x) ** 2 + (a.y - b.y) ** 2;
+  let first = 0;
+  for (let i = 1; i < cands.length; i++) if (d2(cands[i], { x: TREE.centerX, y: topY }) < d2(cands[first], { x: TREE.centerX, y: topY })) first = i;
+  const picked = [cands[first]];
+  const near = cands.map((c) => d2(c, cands[first]));
+  while (picked.length < count) {
+    let best = -1;
+    for (let i = 0; i < cands.length; i++) if (best < 0 || near[i] > near[best]) best = i;
+    const p = cands[best];
+    picked.push(p);
+    for (let i = 0; i < cands.length; i++) near[i] = Math.min(near[i], d2(cands[i], p));
+  }
+  // Reading order, top to bottom, so sort order still runs down the tree.
+  return picked.sort((a, b) => a.y - b.y || a.x - b.x);
+}
+
+/** The biggest spacing that fits `count` ornaments into a band, and their spots, spread across it. */
+export function autoPlace(zoneKey: OppType | ZoneBand, count: number): { spacing: number; points: { x: number; y: number }[] } {
+  const zone = typeof zoneKey === "string" ? zoneOf(zoneKey) : zoneKey;
   if (count <= 0) return { spacing: 12, points: [] };
+  // Leave some room to spare (about 1.6 spots per ornament) so they scatter
+  // over the whole band instead of packing it edge to edge; a crowded band
+  // falls back to the tightest fit.
   let s = 18;
   let pts = pointsAt(zone, s);
+  while (pts.length < Math.ceil(count * 1.6) && s > 7) {
+    s -= 0.25;
+    pts = pointsAt(zone, s);
+  }
   while (pts.length < count && s > 2) {
     s -= 0.25;
     pts = pointsAt(zone, s);
   }
-  // More room than needed: spread the ornaments evenly over the spots.
   if (pts.length > count) {
-    const step = pts.length / count;
-    pts = Array.from({ length: count }, (_, i) => pts[Math.floor(i * step + step / 2)]);
+    // More room than needed: spread them over a finer grid of spots, as long
+    // as no two end up closer than the spacing allows.
+    const picked = spread(pointsAt(zone, s, Math.max(1.5, s / 4)), count, zone.y0);
+    let ok = true;
+    for (let i = 0; i < picked.length && ok; i++)
+      for (let j = i + 1; j < picked.length; j++) if (Math.hypot(picked[i].x - picked[j].x, picked[i].y - picked[j].y) < s * 0.98) ok = false;
+    pts = ok ? picked : spread(pts, count, zone.y0);
   }
   return { spacing: s, points: pts.slice(0, count) };
 }
@@ -110,10 +197,10 @@ export function placeOrnaments<T extends { id: string; zone: OppType; x: number 
   items: T[]
 ): Map<string, { x: number; y: number; size: number }> {
   const out = new Map<string, { x: number; y: number; size: number }>();
-  for (const z of ZONES) {
+  for (const z of zoneBands(zoneCounts(items))) {
     const inZone = items.filter((i) => i.zone === z.key);
-    const { spacing, points } = autoPlace(z.key, inZone.length);
-    const size = Math.min(14, spacing * 0.86);
+    const { spacing, points } = autoPlace(z, inZone.length);
+    const size = Math.min(12, spacing * 0.8);
     inZone.forEach((item, i) => {
       if (item.x != null && item.y != null) out.set(item.id, { ...toUnits(item.x, item.y), size });
       else out.set(item.id, { ...points[i], size });

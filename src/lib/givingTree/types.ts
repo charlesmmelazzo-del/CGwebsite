@@ -204,6 +204,21 @@ export interface PublicOpportunity {
   isDemo: boolean;
 }
 
+/**
+ * One ornament drawn on the tree. A limited opportunity has one; an open-ended
+ * one (an ongoing drive or a cash fund) can hang several copies so a quiet
+ * season still fills the tree. Every copy opens the same opportunity.
+ */
+export interface PublicOrnament {
+  key: string;
+  oppId: string;
+  x: number;
+  y: number;
+  size: number;
+  /** Which of the ornament looks (color and shape) it wears. */
+  variant: number;
+}
+
 export interface PublicStar {
   id: string;
   /** Which part of the tree it came from: the section it's listed under. */
@@ -232,6 +247,9 @@ export interface TreeState {
   orgs: PublicOrg[];
   opportunities: PublicOpportunity[];
   stars: PublicStar[];
+  ornaments: PublicOrnament[];
+  /** The tree's bands for the zones in use, top to bottom (see layout.zoneBands). */
+  zones: { key: OppType; y0: number; y1: number }[];
   counters: Counters;
   defaultDropoff: string;
   contactEmail: string;

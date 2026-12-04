@@ -6,14 +6,14 @@ import { COPY } from "./copy";
 import { emailsAreTest, siteOrigin } from "./access";
 import { notifyAdminRelease, sendConfirmation, sendReleaseThanks, sendReminder, type EmailCtx } from "./email";
 import { pledgeNeedsModeration } from "./filter";
-import { placeOrnaments, starPosition } from "./layout";
+import { placeOrnaments, starPosition, zoneBands, zoneCounts } from "./layout";
 import {
   acceptsClaims, capReached, counters, dueDateFor, extendedDueDate, isOngoing, isPublicStar, makeCode, meter, reminderAtFor,
   spotsLeft, sweepAction, takesSpot,
 } from "./rules";
 import * as store from "./store";
 import { centralDate } from "./time";
-import type { Opportunity, Org, Pledge, PublicOpportunity, PublicOrg, PublicStar, Settings, TreeMode, TreeState } from "./types";
+import type { Opportunity, Org, Pledge, PublicOpportunity, PublicOrg, PublicOrnament, PublicStar, Settings, TreeMode, TreeState } from "./types";
 
 export class TreeError extends Error {
   constructor(message: string, public status = 400) {
@@ -80,6 +80,11 @@ export function starLabel(p: Pledge): string {
   return (p.displayName || p.name || "").trim() || COPY.anonymous;
 }
 
+/** The tree is filled to about this many ornaments, using copies of open-ended opportunities. */
+export const TREE_FILL = 30;
+/** Ornament looks in theme.tsx. */
+export const ORNAMENT_LOOKS = 6;
+
 export function buildState(all: Data, mode: TreeMode, now = Date.now()): TreeState {
   const d = forMode(all, mode);
   const oppById = new Map(d.opps.map((o) => [o.id, o]));
@@ -88,7 +93,22 @@ export function buildState(all: Data, mode: TreeMode, now = Date.now()): TreeSta
   // Positions are worked out over every live opportunity (claimed or not), so
   // one being claimed never shuffles the others around.
   const placed = d.opps.filter((o) => o.status === "live" && orgIds.has(o.orgId)).sort(byOrder);
-  const positions = placeOrnaments(placed.map((o) => ({ id: o.id, zone: o.treeZone ?? o.type, x: o.treeX, y: o.treeY })));
+
+  // Copies: open-ended opportunities (ongoing drives, cash funds) that are
+  // taking claims share out the empty room, so the tree always looks full.
+  const copies = new Map(placed.map((o) => [o.id, 1]));
+  const repeatable = placed.filter((o) => (o.type === "cash" || isOngoing(o)) && acceptsClaims(o, d.pledges, d.settings, now));
+  for (let extra = Math.max(0, TREE_FILL - placed.length), i = 0; extra > 0 && repeatable.length; extra--, i++) {
+    const o = repeatable[i % repeatable.length];
+    copies.set(o.id, copies.get(o.id)! + 1);
+  }
+  // Interleaved (A, B, C, A, B, C…) so copies of one never bunch together.
+  const slots: { id: string; opp: Opportunity; copy: number }[] = [];
+  const most = Math.max(0, ...Array.from(copies.values()));
+  for (let k = 0; k < most; k++) for (const o of placed) if (k < copies.get(o.id)!) slots.push({ id: `${o.id}#${k}`, opp: o, copy: k });
+  const positions = placeOrnaments(
+    slots.map((s) => ({ id: s.id, zone: s.opp.treeZone ?? s.opp.type, x: s.copy === 0 ? s.opp.treeX : null, y: s.copy === 0 ? s.opp.treeY : null }))
+  );
 
   const opportunities: PublicOpportunity[] =
     mode === "closed"
@@ -96,7 +116,7 @@ export function buildState(all: Data, mode: TreeMode, now = Date.now()): TreeSta
       : placed
           .filter((o) => acceptsClaims(o, d.pledges, d.settings, now))
           .map((o) => {
-            const pos = positions.get(o.id)!;
+            const pos = positions.get(`${o.id}#0`)!;
             const m = o.type === "cash" ? meter(o, d.pledges) : null;
             const left = spotsLeft(o, d.pledges);
             const ongoing = isOngoing(o);
@@ -135,6 +155,18 @@ export function buildState(all: Data, mode: TreeMode, now = Date.now()): TreeSta
             };
           });
 
+  // Colors run in reading order so neighbors differ; an ongoing drive's
+  // ornaments change look after every pledge.
+  const showing = new Map(opportunities.map((o) => [o.id, o]));
+  const ornaments: PublicOrnament[] = slots
+    .filter((s) => showing.has(s.opp.id))
+    .map((s) => ({ s, pos: positions.get(s.id)! }))
+    .sort((a, b) => a.pos.y - b.pos.y || a.pos.x - b.pos.x)
+    .map(({ s, pos }, i) => {
+      const given = isOngoing(s.opp) ? showing.get(s.opp.id)!.given : 0;
+      return { key: `${s.id}:${given}`, oppId: s.opp.id, x: pos.x, y: pos.y, size: pos.size, variant: (i + given) % ORNAMENT_LOOKS };
+    });
+
   const stars: PublicStar[] = d.pledges
     .filter((p) => isPublicStar(p) && oppById.has(p.opportunityId))
     .sort((a, b) => a.createdAt.localeCompare(b.createdAt))
@@ -149,6 +181,8 @@ export function buildState(all: Data, mode: TreeMode, now = Date.now()): TreeSta
     orgs: d.orgs.slice().sort((a, b) => a.sortOrder - b.sortOrder || a.name.localeCompare(b.name)).map(publicOrg),
     opportunities,
     stars,
+    ornaments,
+    zones: zoneBands(zoneCounts(slots.map((s) => ({ zone: s.opp.treeZone ?? s.opp.type })))),
     counters: counters(d.pledges, oppById),
     defaultDropoff: d.settings.defaultDropoff,
     contactEmail: d.settings.contactEmail,

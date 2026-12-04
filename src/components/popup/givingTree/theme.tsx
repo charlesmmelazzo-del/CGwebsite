@@ -17,8 +17,12 @@ const CSS = `
   --gt-line: rgba(244, 239, 228, 0.2);
   --gt-accent: #c9a24a;
   --gt-accent-ink: #1d1d1b;
-  --gt-tree: #24452f;
-  --gt-tree-edge: #2f5a3d;
+  --gt-tree: #2c5a3a;
+  --gt-tree-dark: #1b3a26;
+  --gt-tree-edge: #3a6e49;
+  --gt-pot: #7a2e25;
+  --gt-garland-gold: #d8b45a;
+  --gt-garland-bead: #fff1c4;
   --gt-trunk: #5a3d2b;
   --gt-zone-volunteer: #8fb3d9;
   --gt-zone-gift: #d98f8f;
@@ -106,13 +110,18 @@ const CSS = `
 .gt-ornament[data-zone="volunteer"] { background: var(--gt-zone-volunteer); }
 .gt-ornament[data-zone="gift"] { background: var(--gt-zone-gift); }
 .gt-ornament[data-zone="cash"] { background: var(--gt-zone-cash); }
-/* Ongoing drives: a new color and shape each time one is claimed. */
-.gt-ornament[data-variant="0"] { background: #c8423b; color: #fff8ef; border-radius: 50%; }
-.gt-ornament[data-variant="1"] { background: #d9b44a; border-radius: 30%; }
-.gt-ornament[data-variant="2"] { background: #5f8fc4; color: #fff8ef; border-radius: 50% 50% 50% 50% / 38% 38% 62% 62%; }
-.gt-ornament[data-variant="3"] { background: #6fa77b; border-radius: 50% 50% 50% 50% / 62% 62% 38% 38%; }
-.gt-ornament[data-variant="4"] { background: #c9cdd3; border-radius: 22%; }
-.gt-ornament[data-variant="5"] { background: #9a6aa8; color: #fff8ef; border-radius: 42% 58% 42% 58% / 50% 50% 50% 50%; }
+/* Ornament looks: Christmas colors and a few shapes, mixed across the tree.
+   An ongoing drive's ornaments change look after every pledge. */
+.gt-ornament[data-variant] {
+  background-image: radial-gradient(circle at 32% 28%, rgba(255,255,255,0.55), rgba(255,255,255,0) 42%);
+  box-shadow: 0 3px 8px rgba(0,0,0,0.45), inset 0 -4px 8px rgba(0,0,0,0.25);
+}
+.gt-ornament[data-variant="0"] { background-color: #c0392b; color: #fff8ef; border-radius: 50%; }
+.gt-ornament[data-variant="1"] { background-color: #d9b44a; border-radius: 50% 50% 50% 50% / 58% 58% 42% 42%; }
+.gt-ornament[data-variant="2"] { background-color: #2f5fa8; color: #fff8ef; border-radius: 50%; }
+.gt-ornament[data-variant="3"] { background-color: #e9e4da; border-radius: 30%; }
+.gt-ornament[data-variant="4"] { background-color: #8e2f5c; color: #fff8ef; border-radius: 50% 50% 50% 50% / 40% 40% 60% 60%; }
+.gt-ornament[data-variant="5"] { background-color: #b8c2cc; border-radius: 50%; }
 .gt-ornament[data-variant] { animation: gt-hang 700ms cubic-bezier(.2,1.4,.4,1) both; }
 @keyframes gt-hang { from { transform: translate(-50%, -140%) scale(0.2); opacity: 0; } to { transform: translate(-50%, -50%) scale(1); opacity: 1; } }
 @media (prefers-reduced-motion: reduce) { .gt-ornament[data-variant] { animation: gt-fade 300ms both; } }
