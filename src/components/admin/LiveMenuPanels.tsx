@@ -107,7 +107,7 @@ export function BibleChapterPanel({ tab, onChange, onAddChapters }: {
           <p className="text-xs tracking-widest uppercase text-gray-600">From a Bible testament</p>
         </div>
         <p className="text-xs text-gray-500 mb-3 leading-relaxed">
-          Use this only for a menu that isn't in Toast yet. Once it's staged in Toast, use a Toast section instead: Toast decides what guests see, and the Bible's words fill in each cocktail.
+          Use this only for a menu that isn&apos;t in Toast yet. Once it&apos;s staged in Toast, use a Toast section instead: Toast decides what guests see, and the Bible&apos;s words fill in each cocktail.
         </p>
         {tests.loading && <p className="text-xs text-gray-400 flex items-center gap-2"><Loader2 size={12} className="animate-spin" /> Reading the Bible…</p>}
         {tests.error && <p className="text-xs text-red-600">{tests.error}</p>}
