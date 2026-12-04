@@ -74,10 +74,13 @@ export function bibleItems(tab: MenuTab, chapters: BibleChapter[], byName: (name
   const hidden = new Set(tab.live?.hiddenCocktails ?? []);
   const seen = new Set<number>();
   const out: MenuItem[] = [];
-  for (const chId of ids) {
-    const ch = byId.get(chId);
-    if (!ch) continue;
-    for (const c of ch.cocktails) {
+  // pick: exactly these cocktails from the chosen chapters, in this order (the printed menu's order, say).
+  const all = new Map<number, BibleCocktail>();
+  for (const chId of ids) for (const c of byId.get(chId)?.cocktails ?? []) if (!all.has(c.id)) all.set(c.id, c);
+  const pick = tab.live?.pick;
+  const ordered: BibleCocktail[] = Array.isArray(pick) && pick.length ? pick.map((id) => all.get(id)).filter((c): c is BibleCocktail => !!c) : Array.from(all.values());
+  {
+    for (const c of ordered) {
       if (seen.has(c.id) || hidden.has(c.id)) continue;
       seen.add(c.id);
       out.push({

@@ -197,6 +197,8 @@ export interface BarTabConfig {
   chapterIds?: number[];
   /** Item id (Toast "i_…" or Bible cocktail id) → photo picked in the website admin (wins over the Bible's photo). */
   photos?: Record<string, string>;
+  /** Exactly these Bible cocktails, in this order (from the chapters above). Unset: every cocktail in chapter order. */
+  pick?: number[];
   /** Bible cocktail ids left off this chapter. */
   hiddenCocktails?: number[];
   // ── "toast" sections ──
