@@ -195,6 +195,10 @@ p, span, a, li, td, th, label, input, textarea, button {
     max-height: calc(100dvh - 170px);
     overflow: hidden;
   }
+  /* Every slide is as tall as the tallest one, so center each slide's content
+     in that height (auto margins: a slide too tall to fit stays top-aligned). */
+  .home-carousel-viewport .embla__slide { display: flex; flex-direction: column; }
+  .home-carousel-viewport .embla__slide > * { margin-top: auto; margin-bottom: auto; }
 }
 
 /* ─── Menu / coffee card — responsive height ────────────────────────────── */
