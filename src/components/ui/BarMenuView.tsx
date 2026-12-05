@@ -87,7 +87,15 @@ export default function BarMenuView({ tab, textColor, mutedColor, bgColor = "#3a
   }
   const searching = q.trim().length > 0;
   const allOpen = sections.every((s) => openIds.has(s.id));
-  const toggle = (id: string) => setOpenIds((prev) => { const n = new Set(prev); if (n.has(id)) n.delete(id); else n.add(id); return n; });
+  // Long menus (the spirits list): one group open at a time, so you never wade through several long lists at once.
+  const long = bar.itemCount > 30;
+  const toggle = (id: string) => {
+    setOpenIds((prev) => {
+      if (long) return prev.has(id) ? new Set() : new Set([id]);
+      const n = new Set(prev); if (n.has(id)) n.delete(id); else n.add(id); return n;
+    });
+    if (long) requestAnimationFrame(() => document.getElementById(`grp-${id}`)?.scrollIntoView({ block: "start", behavior: "smooth" }));
+  };
 
   return (
     <div className="max-w-2xl mx-auto px-4 pb-10" style={{ color: textColor }}>
@@ -106,7 +114,7 @@ export default function BarMenuView({ tab, textColor, mutedColor, bgColor = "#3a
             {q && <button onClick={() => setQ("")} aria-label="Clear search"><X size={14} style={{ color: mutedColor }} /></button>}
           </label>
         ) : <div className="flex-1" />}
-        {!searching && sections.length > 1 && (
+        {!searching && !long && sections.length > 1 && (
           <button
             onClick={() => setOpenIds(allOpen ? new Set() : new Set(sections.map((s) => s.id)))}
             className="shrink-0 text-[10px] tracking-[0.2em] uppercase opacity-60 hover:opacity-100 transition-opacity"
@@ -126,11 +134,11 @@ export default function BarMenuView({ tab, textColor, mutedColor, bgColor = "#3a
       {bar.sections.length > 1 && sections.map((s) => {
         const open = searching || openIds.has(s.id);
         return (
-          <section key={s.id} className={s.sub ? "ml-3" : ""}>
+          <section key={s.id} id={`grp-${s.id}`} className={`${s.sub ? "ml-3" : ""} scroll-mt-2`}>
             <button
               onClick={() => toggle(s.id)}
-              className="w-full flex items-center justify-between gap-3 py-3 text-left"
-              style={{ borderBottom: `1px solid ${textColor}${open ? "30" : "18"}` }}
+              className={`w-full flex items-center justify-between gap-3 py-3 text-left ${open ? "sticky top-0 z-10" : ""}`}
+              style={{ borderBottom: `1px solid ${textColor}${open ? "30" : "18"}`, backgroundColor: open ? bgColor : undefined }}
               aria-expanded={open}
             >
               <span className={`${s.sub ? "text-xs" : "text-sm"} tracking-[0.2em] uppercase`} style={{ fontFamily: "var(--font-display)" }}>
@@ -144,9 +152,21 @@ export default function BarMenuView({ tab, textColor, mutedColor, bgColor = "#3a
             {open && (
               <div>
                 {s.note && <p className="text-xs italic pt-2" style={{ color: mutedColor }}>{s.note}</p>}
-                <ul>
-                  {s.items.map((it) => <Row key={it.id} item={it} textColor={textColor} mutedColor={mutedColor} onDetail={setDetail} />)}
-                </ul>
+                {/* A long group scrolls inside its own box instead of filling the page. */}
+                <div
+                  className={s.items.length > 12 ? "relative max-h-[55vh] overflow-y-auto overscroll-contain pr-1" : ""}
+                  style={s.items.length > 12 ? { maskImage: "linear-gradient(to bottom, black 92%, transparent)", WebkitMaskImage: "linear-gradient(to bottom, black 92%, transparent)" } : undefined}
+                >
+                  <ul>
+                    {s.items.map((it) => <Row key={it.id} item={it} textColor={textColor} mutedColor={mutedColor} onDetail={setDetail} />)}
+                  </ul>
+                  {s.items.length > 12 && <div className="h-6" />}
+                </div>
+                {s.items.length > 12 && (
+                  <p className="pt-1.5 pb-3 text-center text-[10px] tracking-[0.2em] uppercase" style={{ color: mutedColor }}>
+                    Scroll the list · {s.items.length} {s.heading.toLowerCase()}
+                  </p>
+                )}
               </div>
             )}
           </section>
