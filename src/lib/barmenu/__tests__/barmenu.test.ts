@@ -244,4 +244,11 @@ test("groupAs: old top-level groups shown as one section with a tab each; missin
   assert.deepEqual(c.sections[0].tabs.map((t) => t.label), ["Home For The Holidays", "Greatest"]);
 });
 
+test("a subgroup whose parent is missing still shows", () => {
+  const f = sanitizeFeed({ updated_at: null, menu_read_at: null, menus: [{ id: "m_aaaaaaaaaaaa", name: "Cocktails", prices_withheld: false, ordinal: 0, sections: [
+    { id: "s_0000000000b3", name: "Refreshing", parent: "s_0000000000b2", ordinal: 0, items: [{ id: "i_0000000000b3", name: "Morel Support", description: "", prices: [{ label: null, price: 15 }], ordinal: 0 }] }] }] })!;
+  const c = buildTree([{ id: "cat", label: "Cocktails", order: 0, active: true, kind: "toast", live: { sources: ["m_aaaaaaaaaaaa"] } }], f, [], () => undefined, FRI).categories[0];
+  assert.deepEqual(c.sections.map((x) => x.label), ["Refreshing"]);
+});
+
 console.log(`\n${checks} checks passed`);
