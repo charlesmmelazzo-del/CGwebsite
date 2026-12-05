@@ -133,6 +133,14 @@ p, span, a, li, td, th, label, input, textarea, button {
 .embla__container { display: flex; }
 .embla__slide { flex: 0 0 100%; min-width: 0; }
 
+/* Home carousel: the slides either side peek in at the edges, so guests can
+   see there's more to swipe to. On phones the carousel runs to the screen
+   edges (-mx-4), so the centre slide stays the width it was. */
+.home-carousel-peek .embla__slide { flex-basis: 74%; }
+@media (min-width: 768px) {
+  .home-carousel-peek .embla__slide { flex-basis: 72%; }
+}
+
 /* Home carousel side arrows: thin chevron in a soft glass circle */
 .carousel-arrow {
   display: flex;
