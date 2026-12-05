@@ -94,7 +94,6 @@ export default function BarMenuView({ tab, textColor, mutedColor, bgColor = "#3a
       if (long) return prev.has(id) ? new Set() : new Set([id]);
       const n = new Set(prev); if (n.has(id)) n.delete(id); else n.add(id); return n;
     });
-    if (long) requestAnimationFrame(() => document.getElementById(`grp-${id}`)?.scrollIntoView({ block: "start", behavior: "smooth" }));
   };
 
   return (
@@ -137,8 +136,8 @@ export default function BarMenuView({ tab, textColor, mutedColor, bgColor = "#3a
           <section key={s.id} id={`grp-${s.id}`} className={`${s.sub ? "ml-3" : ""} scroll-mt-2`}>
             <button
               onClick={() => toggle(s.id)}
-              className={`w-full flex items-center justify-between gap-3 py-3 text-left ${open ? "sticky top-0 z-10" : ""}`}
-              style={{ borderBottom: `1px solid ${textColor}${open ? "30" : "18"}`, backgroundColor: open ? bgColor : undefined }}
+              className="w-full flex items-center justify-between gap-3 py-3 text-left"
+              style={{ borderBottom: `1px solid ${textColor}${open ? "30" : "18"}` }}
               aria-expanded={open}
             >
               <span className={`${s.sub ? "text-xs" : "text-sm"} tracking-[0.2em] uppercase`} style={{ fontFamily: "var(--font-display)" }}>
