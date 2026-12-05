@@ -71,6 +71,29 @@ async function fetchViaOpenGraph(url: string): Promise<{ imageUrl: string; capti
   }
 }
 
+// ── Full, uncropped photo ─────────────────────────────────────────────────────
+// Both strategies above return Instagram's link-preview image, which is a
+// square cut from the middle of the post (its URL carries a crop like
+// `stp=c270.0.810.810a`), so a tall flyer or wide banner loses its edges.
+// The post's `/media/?size=l` link redirects to the whole photo instead.
+async function fetchFullSizeImage(url: string): Promise<string | null> {
+  const post = url.match(/^https?:\/\/(www\.)?instagram\.com\/(p|reel|tv)\/[\w-]+/)?.[0];
+  if (!post) return null;
+  try {
+    const res = await fetch(`${post}/media/?size=l`, {
+      redirect: "manual",
+      signal: AbortSignal.timeout(8000),
+    });
+    const location = res.headers.get("location");
+    if (res.status < 300 || res.status >= 400 || !location) return null;
+    const host = new URL(location).hostname;
+    if (!host.endsWith(".cdninstagram.com") && !host.endsWith(".fbcdn.net")) return null;
+    return location;
+  } catch {
+    return null;
+  }
+}
+
 // ── POST /api/admin/instagram ─────────────────────────────────────────────────
 // Body: { url: string }
 // Returns: { success, imageUrl, caption, fetchedAt } | { success: false, error }
@@ -112,9 +135,12 @@ export async function POST(req: NextRequest) {
       );
     }
 
+    // Prefer the whole photo; keep the preview image if Instagram won't give it.
+    const fullImageUrl = await fetchFullSizeImage(trimmed);
+
     return NextResponse.json({
       success:   true,
-      imageUrl:  result.imageUrl,
+      imageUrl:  fullImageUrl ?? result.imageUrl,
       caption:   result.caption,
       fetchedAt: new Date().toISOString(),
     });

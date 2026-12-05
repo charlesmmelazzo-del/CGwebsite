@@ -134,6 +134,57 @@ function CarouselArrow({
   );
 }
 
+// ─── Framed slide image ───────────────────────────────────────────────────────
+// The photo always shows whole (object-contain), whatever its shape. Any room
+// left in the frame is filled by a blurred, darkened copy of the same photo,
+// so a tall flyer or wide banner sits on its own colours, not on empty bars.
+// The frame's size never depends on the photo, so slides don't jump as they load.
+function FramedImage({
+  src,
+  alt,
+  frameClassName,
+  sizes,
+  unoptimized,
+  onError,
+  children,
+}: {
+  src: string;
+  alt: string;
+  frameClassName: string;
+  sizes: string;
+  unoptimized?: boolean;
+  onError?: () => void;
+  children?: React.ReactNode;
+}) {
+  return (
+    <div className={`relative overflow-hidden rounded-sm w-full ${frameClassName}`}>
+      {/* Decorative backdrop: hidden from screen readers and clicks. A tiny
+          copy is enough since it's blurred (Instagram's is the same file). */}
+      <div aria-hidden="true" className="absolute -inset-5 pointer-events-none">
+        <Image
+          src={src}
+          alt=""
+          fill
+          sizes="64px"
+          unoptimized={unoptimized}
+          className="object-cover object-center"
+          style={{ filter: "blur(24px) brightness(0.6)" }}
+        />
+      </div>
+      <Image
+        src={src}
+        alt={alt}
+        fill
+        sizes={sizes}
+        unoptimized={unoptimized}
+        onError={onError}
+        className="relative z-[1] object-contain object-center"
+      />
+      {children}
+    </div>
+  );
+}
+
 // ─── Link button shared by image + instagram slides ───────────────────────────
 function SlideLink({ label, url, newTab }: { label: string; url: string; newTab?: boolean }) {
   if (!label || !url) return null;
@@ -183,15 +234,16 @@ function SlideContent({
     return (
       <div className="flex flex-col items-center py-6">
         <div
-          className={`relative ${img.expandedImageUrl ? "cursor-pointer" : ""}`}
+          className={`relative w-full max-w-xl ${img.expandedImageUrl ? "cursor-pointer" : ""}`}
           onClick={() => img.expandedImageUrl && onExpand(img.expandedImageUrl)}
         >
-          <Image
+          {/* Phone: a 4:5 frame capped so the button below still fits on
+              screen. Tablet/desktop: 24rem tall, the old image height limit. */}
+          <FramedImage
             src={img.imageUrl}
             alt={img.altText ?? "Promotion"}
-            width={500}
-            height={350}
-            className="object-contain max-h-[calc(100dvh-280px)] md:max-h-96 w-auto rounded-sm"
+            sizes="(max-width: 767px) 100vw, 576px"
+            frameClassName="aspect-[4/5] max-h-[calc(100dvh-310px)] md:aspect-auto md:h-96 md:max-h-none"
           />
           {img.expandedImageUrl && (
             <p className="text-center text-sm mt-2 uppercase">
@@ -262,19 +314,19 @@ function InstagramSlide({ item }: { item: CarouselInstagramItem }) {
         className="block relative group w-full"
         aria-label="View on Instagram"
       >
-        <div className="relative flex justify-center py-2">
-          <Image
+        <div className="flex justify-center py-2">
+          <FramedImage
             src={imageUrl}
             onError={() => setFailedImage(imageUrl)}
             alt="Instagram post"
-            width={480}
-            height={480}
             unoptimized
-            className="object-contain max-h-80 w-auto rounded-sm"
-          />
-          <div className="absolute top-4 right-4 text-white/80 group-hover:text-white transition-colors">
-            <InstagramIcon size={18} />
-          </div>
+            sizes="(max-width: 767px) 100vw, 576px"
+            frameClassName="max-w-xl h-80"
+          >
+            <div className="absolute top-2 right-2 z-[2] text-white/80 group-hover:text-white transition-colors">
+              <InstagramIcon size={18} />
+            </div>
+          </FramedImage>
         </div>
         {truncated && (
           <p className="mx-auto max-w-md px-4 text-center text-sm leading-relaxed" style={{ color: item.textColor ?? "inherit" }}>
