@@ -213,7 +213,9 @@ function SlideContent({
     const t = item as CarouselTextItem;
     const align = t.alignment ?? "center";
     return (
-      <div className="py-10 px-6" style={{ textAlign: align }}>
+      <div className="py-8 px-1 md:py-10 md:px-6" style={{ textAlign: align }}>
+        {/* On phones the slide is narrow, so .carousel-text (globals.css) caps the
+            size and tightens the spacing a long paragraph gets on desktop. */}
         <p
           style={{
             fontFamily: t.fontFamily ?? "inherit",
@@ -221,7 +223,7 @@ function SlideContent({
             color:      t.textColor ?? undefined,
             letterSpacing: t.letterSpacing ?? undefined,
           }}
-          className={`leading-relaxed ${!t.fontSize ? "text-2xl md:text-4xl" : ""}`}
+          className={`carousel-text leading-relaxed ${!t.fontSize ? "text-2xl md:text-4xl" : ""} ${t.text.length > 140 ? "carousel-text--long" : ""}`}
         >
           {t.text}
         </p>

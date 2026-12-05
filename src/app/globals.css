@@ -133,6 +133,13 @@ p, span, a, li, td, th, label, input, textarea, button {
 .embla__container { display: flex; }
 .embla__slide { flex: 0 0 100%; min-width: 0; }
 
+/* Home carousel text slides on phones: a long paragraph at the desktop size
+   wraps to a dozen words a line, so cap the size and ease the letter spacing. */
+@media (max-width: 767px) {
+  .carousel-text { font-size: min(1.25rem, 5.5vw) !important; letter-spacing: 0.06em !important; }
+  .carousel-text--long { font-size: min(1.0625rem, 4.4vw) !important; letter-spacing: 0.03em !important; line-height: 1.65; }
+}
+
 /* Home carousel side arrows: thin chevron in a soft glass circle */
 .carousel-arrow {
   display: flex;
