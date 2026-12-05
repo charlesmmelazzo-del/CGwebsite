@@ -43,6 +43,7 @@ export default async function HomePage() {
           items={visibleItems}
           autoAdvance={autoAdvance}
           autoAdvanceInterval={autoAdvanceInterval}
+          cardColor={bgColor}
         />
       </div>
     </div>

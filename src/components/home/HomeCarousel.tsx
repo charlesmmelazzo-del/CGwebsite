@@ -12,9 +12,10 @@ interface Props {
   items: CarouselItem[];
   autoAdvance?: boolean;
   autoAdvanceInterval?: number; // seconds
+  cardColor?: string; // each slide sits on a see-through card of this colour
 }
 
-export default function HomeCarousel({ items, autoAdvance = true, autoAdvanceInterval = 6 }: Props) {
+export default function HomeCarousel({ items, autoAdvance = true, autoAdvanceInterval = 6, cardColor = "#1A1F17" }: Props) {
   const plugins = [
     WheelGesturesPlugin(),
     // Like a streaming app's home row: moves on by itself, and a swipe or tap
@@ -94,12 +95,15 @@ export default function HomeCarousel({ items, autoAdvance = true, autoAdvanceInt
                 onClickCapture={peek ? (e) => focusSlide(index, e) : undefined}
                 aria-hidden={active ? undefined : true}
               >
-                {/* Neighbours peek in dimmed and slightly smaller. Styled on
-                    this inner box: Embla moves the slide itself when looping. */}
+                {/* Each slide is a card: the page colour, partly see-through,
+                    with its content centred both ways. Neighbours peek in
+                    dimmed and slightly smaller. Styled on this inner box:
+                    Embla moves the slide itself when looping. */}
                 <div
-                  className={`h-full transition-[opacity,transform] duration-500 ease-out ${
+                  className={`h-full flex flex-col items-center justify-center [&>*]:w-full rounded-md border border-white/10 backdrop-blur-sm shadow-lg shadow-black/30 px-3 py-4 md:px-8 md:py-6 transition-[opacity,transform] duration-500 ease-out ${
                     active ? "opacity-100 scale-100" : "opacity-40 scale-[0.92] cursor-pointer"
                   }`}
+                  style={{ backgroundColor: `color-mix(in srgb, ${cardColor} 75%, transparent)` }}
                 >
                   <SlideContent item={item} onExpand={setExpandedImage} />
                 </div>
