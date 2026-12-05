@@ -214,6 +214,9 @@ export interface BarTabConfig {
   parentId?: string;
   /** Once a sneak peek launches, the category's groups whose name contains this disappear ("Fall Seasonal"). */
   replacesName?: string;
+  /** A sneak peek staged in Toast: the category's group whose name contains this ("Christmas"), shown while still hidden
+   *  in Toast. Until it's on Toast, the Bible subs below stand in. */
+  toastName?: string;
   /** A sneak peek from the Bible: its tabs, each from Bible chapters (cocktails picked in the printed menu's order). */
   subs?: { label: string; chapterIds: number[]; pick?: number[] }[];
   // ── "toast" sections ──

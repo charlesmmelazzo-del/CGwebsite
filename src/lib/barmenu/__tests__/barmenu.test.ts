@@ -251,4 +251,26 @@ test("a subgroup whose parent is missing still shows", () => {
   assert.deepEqual(c.sections.map((x) => x.label), ["Refreshing"]);
 });
 
+test("sneak peek staged in Toast (hidden there) shows from Toast until launch; once visible on Toast it steps aside", () => {
+  const mk = (hidden: boolean) => sanitizeFeed({ updated_at: null, menu_read_at: null, menus: [{ id: "m_aaaaaaaaaaaa", name: "Cocktails", prices_withheld: false, ordinal: 0, sections: [
+    { id: "s_0000000000d1", name: "Greatest Hits", parent: null, ordinal: 0, items: [{ id: "i_0000000000d1", name: "Sipping Scholar", description: "", prices: [{ label: null, price: 16 }], ordinal: 0 }] },
+    { id: "s_0000000000d2", name: "Christmas Menu", parent: null, ordinal: 1, hidden, items: [] },
+    { id: "s_0000000000d3", name: "Refreshing", parent: "s_0000000000d2", ordinal: 2, hidden, items: [{ id: "i_0000000000d3", name: "Holiday Doc", description: "Gin", prices: [{ label: null, price: 15 }], ordinal: 0, hidden }] },
+    { id: "s_0000000000d4", name: "Fall Favorites", parent: "s_0000000000d2", ordinal: 3, hidden, items: [{ id: "i_0000000000d4", name: "Basic Instinct", description: "Mezcal", prices: [{ label: null, price: 15 }], ordinal: 0 }] },
+  ] }] })!;
+  const rows3: MenuTab[] = [
+    { id: "cat", label: "Cocktails", order: 0, active: true, kind: "toast", live: { sources: ["m_aaaaaaaaaaaa"] } },
+    { id: "peek", label: "Christmas Menu", order: 1, active: true, kind: "bible", launchAt: "2026-12-07T06:00:00.000Z", live: { parentId: "cat", toastName: "Christmas", subs: [{ label: "Refreshing", chapterIds: [5], pick: [101] }] } },
+  ];
+  const staged = buildTree(rows3, mk(true), chapters, () => undefined, FRI).categories[0];
+  assert.deepEqual(staged.sections.map((x) => x.label), ["Greatest Hits", "Christmas Menu"]);
+  assert.deepEqual(staged.sections[1].tabs.map((t) => t.label), ["Refreshing", "Fall Favorites"]);
+  assert.equal(staged.sections[1].comingSoon!.short, "Coming Monday");
+  assert.equal(staged.sections[1].tabs[0].bar!.sections[0].items[0].name, "Holiday Doc");
+  const live = buildTree(rows3, mk(false), chapters, () => undefined, new Date("2026-12-07T12:00:00Z")).categories[0];
+  assert.deepEqual(live.sections.map((x) => x.label), ["Greatest Hits", "Christmas Menu"]);
+  assert.equal(live.sections[1].comingSoon, undefined);
+  assert.equal(live.sections[1].id, "cat-s_0000000000d2", "the regular Toast group, not the sneak peek");
+});
+
 console.log(`\n${checks} checks passed`);

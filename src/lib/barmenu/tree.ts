@@ -48,10 +48,10 @@ export function buildTree(rows: MenuTab[], feed: BarFeed | null, chapters: Bible
     const hiddenS = new Set(cfg.hiddenSections ?? []);
     const menus = feed ? feed.menus.filter((m) => (cfg.sources ?? []).includes(m.id)) : [];
     const sections: MenuSection[] = [];
-    const tabFor = (sec: FeedSection, label: string, withheld: boolean): MenuTab | null => {
+    const tabFor = (sec: FeedSection, label: string, withheld: boolean, staged = false): MenuTab | null => {
       const base: MenuTab = { id: `${row.id}-${sec.id}`, label, order: 0, active: true, kind: "toast", live: { ...cfg, sources: [sec.id], exact: true } };
-      if (withheld) { const bar = composeBarTab(base.live, feed); return bar.itemCount ? { ...base, bar } : null; }
-      const list = toastCardItems(base, feed, byName).map((it) => ({ ...it, chapter: label }));
+      if (withheld) { const bar = composeBarTab(base.live, feed, undefined, { staged }); return bar.itemCount ? { ...base, bar } : null; }
+      const list = toastCardItems(base, feed, byName, { staged }).map((it) => ({ ...it, chapter: label }));
       return list.length ? cardOrText(base, list, items) : null;
     };
 
@@ -95,7 +95,22 @@ export function buildTree(rows: MenuTab[], feed: BarFeed | null, chapters: Bible
       const pc = p.live ?? {};
       const launched = !!p.launchAt && Date.parse(p.launchAt) <= now.getTime();
       const tabs: MenuTab[] = [];
-      (pc.subs ?? []).forEach((sub, i) => {
+      // Staged in Toast? Use Toast's group (still hidden there) so the sneak peek is exactly what will launch. Once it's
+      // visible on Toast it's a regular group already, so the sneak peek steps aside.
+      const key = (pc.toastName ?? "").trim().toLowerCase();
+      let staged: { g: FeedSection; m: (typeof menus)[number] } | null = null;
+      if (key) for (const m of menus) { const g = m.sections.find((s) => !s.parent && s.name.toLowerCase().includes(key)); if (g) { staged = { g, m }; break; } }
+      if (staged && !staged.g.hidden) continue;
+      if (staged) {
+        const { g, m } = staged;
+        const subs = m.sections.filter((s) => s.parent === g.id && !hiddenS.has(s.id));
+        if (g.items.length) { const t = tabFor(g, cfg.labels?.[g.id] || tidy(g.name), m.prices_withheld, true); if (t) tabs.push(t); }
+        for (const sub of subs) { const t = tabFor(sub, cfg.labels?.[sub.id] || tidy(sub.name), m.prices_withheld, true); if (t) tabs.push(t); }
+        const soon = launched ? undefined : comingSoonOf(p.launchAt, now)?.short;
+        if (soon) for (const it of items) if (tabs.some((t) => t.id === it.tabId)) it.comingSoon = soon;
+        for (const t of tabs) for (const s2 of t.bar?.sections ?? []) for (const bi of s2.items) if (bi.detail && soon) bi.detail = { ...bi.detail, comingSoon: soon };
+      }
+      if (!staged) (pc.subs ?? []).forEach((sub, i) => {
         const base: MenuTab = { id: `${p.id}-${i}`, label: sub.label, order: i, active: true, kind: "bible", live: { chapterIds: sub.chapterIds, pick: sub.pick, photos: pc.photos } };
         const list = bibleItems(base, chapters, byName).map((it) => ({ ...it, chapter: sub.label, comingSoon: launched ? undefined : comingSoonOf(p.launchAt, now)?.short }));
         if (list.length) tabs.push(cardOrText(base, list, items));
