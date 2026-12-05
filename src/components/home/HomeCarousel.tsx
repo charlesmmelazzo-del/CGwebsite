@@ -1,6 +1,6 @@
 "use client";
 
-import { useEffect, useCallback, useId, useState } from "react";
+import { useEffect, useCallback, useId, useRef, useState } from "react";
 import useEmblaCarousel from "embla-carousel-react";
 import Autoplay from "embla-carousel-autoplay";
 import { WheelGesturesPlugin } from "embla-carousel-wheel-gestures";
@@ -17,16 +17,20 @@ interface Props {
 export default function HomeCarousel({ items, autoAdvance = true, autoAdvanceInterval = 6 }: Props) {
   const plugins = [
     WheelGesturesPlugin(),
-    ...(autoAdvance ? [Autoplay({ delay: autoAdvanceInterval * 1000, stopOnInteraction: true })] : []),
+    // Like a streaming app's home row: moves on by itself, and a swipe or tap
+    // only restarts the countdown instead of switching auto-advance off.
+    ...(autoAdvance ? [Autoplay({ delay: autoAdvanceInterval * 1000, stopOnInteraction: false })] : []),
   ];
 
   const [emblaRef, emblaApi] = useEmblaCarousel({ loop: items.length >= 3 }, plugins);
   const [canPrev, setCanPrev] = useState(false);
   const [canNext, setCanNext] = useState(false);
+  const [selected, setSelected] = useState(0);
   const [expandedImage, setExpandedImage] = useState<string | null>(null);
 
   const onSelect = useCallback(() => {
     if (!emblaApi) return;
+    setSelected(emblaApi.selectedScrollSnap());
     setCanPrev(emblaApi.canScrollPrev());
     setCanNext(emblaApi.canScrollNext());
   }, [emblaApi]);
@@ -51,7 +55,21 @@ export default function HomeCarousel({ items, autoAdvance = true, autoAdvanceInt
     emblaApi.plugins().autoplay?.reset();
   }, [emblaApi]);
 
+  // Tapping a slide peeking in at the side brings it to the centre instead of
+  // following its link. A swipe ends with a "click" too, usually over the slide
+  // that just moved out of the centre, so a press that travelled isn't a tap.
+  const pressX = useRef(0);
+  const focusSlide = useCallback((index: number, e: React.MouseEvent) => {
+    if (!emblaApi || index === emblaApi.selectedScrollSnap()) return;
+    e.preventDefault();
+    e.stopPropagation();
+    if (Math.abs(e.clientX - pressX.current) > 8) return;
+    emblaApi.scrollTo(index);
+    emblaApi.plugins().autoplay?.reset();
+  }, [emblaApi]);
+
   if (!items.length) return null;
+  const peek = items.length > 1;
 
   const introduction = items.find((item): item is CarouselTextItem => item.type === "text");
   const slideStyle = {
@@ -60,16 +78,34 @@ export default function HomeCarousel({ items, autoAdvance = true, autoAdvanceInt
     letterSpacing: introduction?.letterSpacing,
   };
 
+  // Desktop: close to full width, so the carousel fills most of the screen.
   return (
-    <div className="relative w-full max-w-3xl mx-auto">
+    <div className="relative w-full max-w-3xl md:max-w-[min(92vw,1500px)] mx-auto">
       {/* Carousel */}
-      <div className="embla home-carousel-viewport" ref={emblaRef}>
+      <div className={`embla home-carousel-viewport ${peek ? "home-carousel-peek -mx-4 md:mx-0" : ""}`} ref={emblaRef}>
         <div className="embla__container" style={slideStyle}>
-          {items.map((item) => (
-            <div key={item.id} className="embla__slide px-10 md:px-4">
-              <SlideContent item={item} onExpand={setExpandedImage} />
-            </div>
-          ))}
+          {items.map((item, index) => {
+            const active = !peek || index === selected;
+            return (
+              <div
+                key={item.id}
+                className={`embla__slide ${peek ? "px-2 md:px-3" : "px-10 md:px-4"}`}
+                onPointerDownCapture={peek ? (e) => { pressX.current = e.clientX; } : undefined}
+                onClickCapture={peek ? (e) => focusSlide(index, e) : undefined}
+                aria-hidden={active ? undefined : true}
+              >
+                {/* Neighbours peek in dimmed and slightly smaller. Styled on
+                    this inner box: Embla moves the slide itself when looping. */}
+                <div
+                  className={`h-full transition-[opacity,transform] duration-500 ease-out ${
+                    active ? "opacity-100 scale-100" : "opacity-40 scale-[0.92] cursor-pointer"
+                  }`}
+                >
+                  <SlideContent item={item} onExpand={setExpandedImage} />
+                </div>
+              </div>
+            );
+          })}
         </div>
       </div>
 
@@ -126,7 +162,7 @@ function CarouselArrow({
       disabled={disabled}
       aria-label={side === "left" ? "Previous" : "Next"}
       className={`carousel-arrow absolute top-1/2 -translate-y-1/2 z-10 ${
-        side === "left" ? "left-0 md:-left-14" : "right-0 md:-right-14"
+        side === "left" ? "left-0 md:left-4" : "right-0 md:right-4"
       }`}
     >
       <Icon size={22} strokeWidth={1.25} />
@@ -236,16 +272,17 @@ function SlideContent({
     return (
       <div className="flex flex-col items-center py-6">
         <div
-          className={`relative w-full max-w-xl ${img.expandedImageUrl ? "cursor-pointer" : ""}`}
+          className={`relative w-full max-w-xl md:max-w-none ${img.expandedImageUrl ? "cursor-pointer" : ""}`}
           onClick={() => img.expandedImageUrl && onExpand(img.expandedImageUrl)}
         >
           {/* Phone: a 4:5 frame capped so the button below still fits on
-              screen. Tablet/desktop: 24rem tall, the old image height limit. */}
+              screen. Tablet/desktop: as tall as the screen allows with the
+              caption and button still in view (24rem to 60rem). */}
           <FramedImage
             src={img.imageUrl}
             alt={img.altText ?? "Promotion"}
             sizes="(max-width: 767px) 100vw, 576px"
-            frameClassName="aspect-[4/5] max-h-[calc(100dvh-310px)] md:aspect-auto md:h-96 md:max-h-none"
+            frameClassName="aspect-[4/5] max-h-[calc(100dvh-310px)] md:aspect-auto md:h-[clamp(24rem,calc(100dvh-380px),60rem)] md:max-h-none"
           />
           {img.expandedImageUrl && (
             <p className="text-center text-sm mt-2 uppercase">
@@ -323,7 +360,7 @@ function InstagramSlide({ item }: { item: CarouselInstagramItem }) {
             alt="Instagram post"
             unoptimized
             sizes="(max-width: 767px) 100vw, 576px"
-            frameClassName="max-w-xl h-80"
+            frameClassName="max-w-xl h-80 md:max-w-none md:h-[clamp(24rem,calc(100dvh-380px),60rem)]"
           >
             <div className="absolute top-2 right-2 z-[2] text-white/80 group-hover:text-white transition-colors">
               <InstagramIcon size={18} />

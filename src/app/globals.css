@@ -133,6 +133,14 @@ p, span, a, li, td, th, label, input, textarea, button {
 .embla__container { display: flex; }
 .embla__slide { flex: 0 0 100%; min-width: 0; }
 
+/* Home carousel: the slides either side peek in at the edges, so guests can
+   see there's more to swipe to. On phones the carousel runs to the screen
+   edges (-mx-4), so the centre slide stays the width it was. */
+.home-carousel-peek .embla__slide { flex-basis: 74%; }
+@media (min-width: 768px) {
+  .home-carousel-peek .embla__slide { flex-basis: 72%; }
+}
+
 /* Home carousel text slides on phones: a long paragraph at the desktop size
    wraps to a dozen words a line, so cap the size and ease the letter spacing. */
 @media (max-width: 767px) {

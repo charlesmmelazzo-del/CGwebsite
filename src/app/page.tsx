@@ -38,7 +38,7 @@ export default async function HomePage() {
       <div className="absolute inset-0 bg-gradient-to-b from-black/40 via-transparent to-black/60 pointer-events-none" />
 
       {/* Carousel floats above background */}
-      <div className="relative z-10 w-full max-w-4xl mx-auto px-4 py-16 animate-slide-up">
+      <div className="relative z-10 w-full max-w-4xl md:max-w-none mx-auto px-4 py-16 md:py-8 animate-slide-up">
         <HomeCarousel
           items={visibleItems}
           autoAdvance={autoAdvance}
