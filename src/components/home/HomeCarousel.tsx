@@ -17,7 +17,9 @@ interface Props {
 export default function HomeCarousel({ items, autoAdvance = true, autoAdvanceInterval = 6 }: Props) {
   const plugins = [
     WheelGesturesPlugin(),
-    ...(autoAdvance ? [Autoplay({ delay: autoAdvanceInterval * 1000, stopOnInteraction: true })] : []),
+    // Like a streaming app's home row: moves on by itself, and a swipe or tap
+    // only restarts the countdown instead of switching auto-advance off.
+    ...(autoAdvance ? [Autoplay({ delay: autoAdvanceInterval * 1000, stopOnInteraction: false })] : []),
   ];
 
   const [emblaRef, emblaApi] = useEmblaCarousel({ loop: items.length >= 3 }, plugins);
