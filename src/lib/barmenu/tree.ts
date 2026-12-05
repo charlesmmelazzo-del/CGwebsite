@@ -61,7 +61,9 @@ export function buildTree(rows: MenuTab[], feed: BarFeed | null, chapters: Bible
         if (bar.itemCount) sections.push({ id: `${row.id}-${m.id}`, label: row.label || m.name, tabs: [{ id: `${row.id}-${m.id}-all`, label: row.label || m.name, order: 0, active: true, kind: "toast", bar }] });
         continue;
       }
-      const tops = m.sections.filter((s) => !s.parent && !s.hidden && !hiddenS.has(s.id));
+      // A subgroup whose parent didn't come through still shows, as a group of its own (never silently dropped).
+      const known = new Set(m.sections.map((s) => s.id));
+      const tops = m.sections.filter((s) => (!s.parent || !known.has(s.parent)) && !s.hidden && !hiddenS.has(s.id));
       const groupedIds = new Set((cfg.groupAs ?? []).flatMap((x) => x.ids));
       const doneGroups = new Set<string>();
       for (const g of tops) {
