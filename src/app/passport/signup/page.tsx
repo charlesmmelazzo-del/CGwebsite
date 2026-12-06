@@ -3,7 +3,7 @@ import { notFound } from "next/navigation";
 import ByInvitation from "@/components/passport/ByInvitation";
 import SignUp from "@/components/passport/SignUp";
 import Unavailable from "@/components/passport/Unavailable";
-import { isRateLimited } from "@/lib/rateLimit";
+import { getIp, isRateLimited } from "@/lib/rateLimit";
 import { BAD_CODE, checkCode, cleanCode } from "@/lib/passport/invitation";
 import { loadConfig } from "@/lib/passport/page";
 
@@ -30,7 +30,7 @@ export default async function SignUpPage({ searchParams }: { searchParams: { cod
 
   // A code from a link: the same per-person limit as typing one in.
   const h = headers();
-  const ip = (h.get("x-forwarded-for") || "").split(",")[0].trim() || h.get("x-real-ip") || "unknown";
+  const ip = getIp({ headers: h as unknown as Headers });
   if (isRateLimited("passport-code", ip)) return <ByInvitation error="Too many tries in a short time. Please wait a little and try again." />;
   const code = cleanCode(raw);
   const r = await checkCode(code);

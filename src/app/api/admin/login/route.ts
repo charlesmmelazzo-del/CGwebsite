@@ -1,3 +1,4 @@
+import { getIp as trustedIp } from "@/lib/rateLimit";
 import { NextRequest, NextResponse } from "next/server";
 import { SESSION_COOKIE, OWNER_USERNAME, createSessionToken } from "@/lib/session";
 import { authenticateAdminUser, normalizeUsername, safeEqual } from "@/lib/adminUsers";
@@ -27,11 +28,7 @@ const MAX_ATTEMPTS  = 10;
 const WINDOW_MS     = 15 * 60 * 1000; // 15 minutes
 
 function getIp(req: NextRequest): string {
-  return (
-    req.headers.get("x-forwarded-for")?.split(",")[0].trim() ??
-    req.headers.get("x-real-ip") ??
-    "unknown"
-  );
+  return trustedIp(req);
 }
 
 function checkRateLimit(ip: string): { blocked: boolean; retryAfterSec: number } {

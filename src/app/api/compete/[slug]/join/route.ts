@@ -1,3 +1,4 @@
+import { getIp } from "@/lib/rateLimit";
 import { NextRequest, NextResponse } from "next/server";
 import { getSupabaseAdmin } from "@/lib/supabase";
 import { getEventBySlug, normalizeCode } from "@/lib/compete/data";
@@ -8,7 +9,8 @@ export const dynamic = "force-dynamic";
 const COOKIE_MAX_AGE = 60 * 60 * 24 * 14;
 
 function ipOf(req: NextRequest) {
-  return req.headers.get("x-forwarded-for")?.split(",")[0]?.trim() || "local";
+  const ip = getIp(req);
+  return ip === "unknown" ? "local" : ip;
 }
 
 /**
