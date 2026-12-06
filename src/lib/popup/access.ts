@@ -1,5 +1,6 @@
 // ─── Pop Up Zone — rate limiting and request helpers ─────────────────────────
 
+import { getIp as trustedIp } from "@/lib/rateLimit";
 import type { NextRequest } from "next/server";
 
 // Same in-memory approach as the admin login route: resets on restart, which is
@@ -28,9 +29,5 @@ export function checkRateLimit(
 }
 
 export function getIp(req: NextRequest): string {
-  return (
-    req.headers.get("x-forwarded-for")?.split(",")[0].trim() ??
-    req.headers.get("x-real-ip") ??
-    "unknown"
-  );
+  return trustedIp(req);
 }

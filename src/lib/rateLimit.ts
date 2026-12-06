@@ -60,12 +60,17 @@ export const LIMITS = {
 
 export type BucketName = keyof typeof LIMITS;
 
-export function getIp(req: NextRequest | Request): string {
-  return (
-    req.headers.get("x-forwarded-for")?.split(",")[0].trim() ||
-    req.headers.get("x-real-ip") ||
-    "unknown"
-  );
+/**
+ * The visitor's real address. Railway's edge sets X-Real-IP from the connection
+ * itself; the FIRST entry of X-Forwarded-For is whatever the visitor chose to send,
+ * so trusting it let a bot fake a new address on every request and skip every limit.
+ * Fallback: the LAST X-Forwarded-For hop, which the proxy in front of us appended.
+ */
+export function getIp(req: NextRequest | Request | { headers: Headers }): string {
+  const real = req.headers.get("x-real-ip")?.trim();
+  if (real) return real;
+  const hops = (req.headers.get("x-forwarded-for") || "").split(",").map((h) => h.trim()).filter(Boolean);
+  return hops[hops.length - 1] || "unknown";
 }
 
 /** Count one hit for this IP in the bucket. Returns true when the IP is over the limit. */

@@ -210,6 +210,7 @@ function InterestForm() {
 
   async function submit(e: React.FormEvent) {
     e.preventDefault();
+    const website = new FormData(e.currentTarget as HTMLFormElement).get("website");
     setState("sending");
     try {
       const res = await fetch("/api/forms/submit", {
@@ -219,6 +220,7 @@ function InterestForm() {
           formId: "competition-partner-inquiry",
           formName: "Competition Partner Inquiry",
           data: { name: f.name, brand: f.brand, email: f.email, phone: f.phone, message: f.message },
+          website,
         }),
       });
       if (!res.ok) throw new Error();
@@ -240,7 +242,8 @@ function InterestForm() {
 
   const field = "cmp-input !py-3";
   return (
-    <form onSubmit={submit} className="cmp-card p-6 md:p-8 space-y-4">
+    <form onSubmit={submit} className="cmp-card p-6 md:p-8 space-y-4 relative">
+      <input type="text" name="website" tabIndex={-1} autoComplete="off" aria-hidden="true" style={{ position: "absolute", left: "-10000px", width: 1, height: 1, opacity: 0 }} />
       <div className="cmp-label">I’m Interested</div>
       <div className="grid sm:grid-cols-2 gap-4">
         <input required placeholder="Your name *" className={field} value={f.name} onChange={(e) => set("name", e.target.value)} autoComplete="name" />

@@ -518,6 +518,7 @@ export default function EventsPageClient({
 
   async function handleHostSubmit(e: React.FormEvent) {
     e.preventDefault();
+    const website = new FormData(e.currentTarget as HTMLFormElement).get("website");
     setLoading(true);
     setError(false);
     try {
@@ -528,6 +529,7 @@ export default function EventsPageClient({
           formId: "host-event-inquiry",
           formName: "Host Your Event Inquiry",
           data: formValues,
+          website,
         }),
       });
       if (!res.ok) throw new Error("Submission failed");
@@ -633,7 +635,8 @@ export default function EventsPageClient({
                   <p className="text-sm mt-2 opacity-60">We&apos;ll be in touch about your event soon.</p>
                 </div>
               ) : (
-                <form onSubmit={handleHostSubmit} className="space-y-4">
+                <form onSubmit={handleHostSubmit} className="space-y-4 relative">
+                  <input type="text" name="website" tabIndex={-1} autoComplete="off" aria-hidden="true" style={{ position: "absolute", left: "-10000px", width: 1, height: 1, opacity: 0 }} />
                   {HOST_FORM_FIELDS.map((field) => (
                     <div key={field.id}>
                       <label className="block text-xs tracking-wider mb-1 uppercase" style={{ color: theme.muted }}>

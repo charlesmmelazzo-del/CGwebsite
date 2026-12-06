@@ -398,7 +398,7 @@ function CarouselForm({ item }: { item: CarouselFormItem }) {
     try {
       const payload = mailingList
         ? { email: values.email, source: "homepage", website: new FormData(e.currentTarget).get("website") }
-        : { formId: item.formId, formName: item.title, data: values };
+        : { formId: item.formId, formName: item.title, data: values, website: new FormData(e.currentTarget).get("website") };
       const res = await fetch(mailingList ? "/api/popup/subscribe" : "/api/forms/submit", {
         method: "POST",
         headers: { "Content-Type": "application/json" },
@@ -467,7 +467,7 @@ function CarouselForm({ item }: { item: CarouselFormItem }) {
       )}
 
       <form onSubmit={handleSubmit} className="space-y-3">
-        {mailingList && <input type="text" name="website" hidden tabIndex={-1} autoComplete="off" />}
+        <input type="text" name="website" hidden tabIndex={-1} autoComplete="off" />
         {item.fields.map((field) => (
           <div key={field.id}>
             <label htmlFor={`${formInstance}-${field.id}`} className="block text-sm mb-1 uppercase">
